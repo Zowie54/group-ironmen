@@ -21,7 +21,9 @@
 //! bank, so it gets its own series like any other member.
 
 use crate::error::ApiError;
-use crate::models::{ItemHistoryPoint, MemberItemHistory};
+use crate::models::{
+    GroupItemsHistory, ItemChangeSet, ItemHistoryPoint, MemberItemHistory, MemberItemsHistory,
+};
 use chrono::{DateTime, Utc};
 use deadpool_postgres::{Client, Pool};
 use std::collections::HashMap;
@@ -271,4 +273,94 @@ ORDER BY m.member_name, h.time
             MemberItemHistory { name, history }
         })
         .collect())
+}
+
+/// Every item total of every member of a group (including `@SHARED`) from
+/// `since` until now. Used by the wealth graphs, which price the items on the
+/// client. Each member gets the totals they held at `since` plus every change
+/// after it, grouped by recorder run. Members with no history are left out.
+pub async fn get_group_items_history(
+    client: &Client,
+    group_id: i64,
+    since: DateTime<Utc>,
+) -> Result<GroupItemsHistory, ApiError> {
+    // The history is a step series, so the total at `since` is the newest row
+    // at or before it. The primary key (member_id, item_id, time) serves the
+    // DISTINCT ON.
+    let start_stmt = client
+        .prepare_cached(
+            r#"
+SELECT member_name, item_id, quantity FROM (
+  SELECT DISTINCT ON (h.member_id, h.item_id) m.member_name, h.item_id, h.quantity
+  FROM groupironman.item_history h
+  JOIN groupironman.members m ON m.member_id = h.member_id
+  WHERE m.group_id = $1 AND h.time <= $2
+  ORDER BY h.member_id, h.item_id, h.time DESC
+) latest
+WHERE quantity > 0
+ORDER BY member_name, item_id
+"#,
+        )
+        .await?;
+    let changes_stmt = client
+        .prepare_cached(
+            r#"
+SELECT m.member_name, h.time, h.item_id, h.quantity
+FROM groupironman.item_history h
+JOIN groupironman.members m ON m.member_id = h.member_id
+WHERE m.group_id = $1 AND h.time > $2
+ORDER BY m.member_name, h.time, h.item_id
+"#,
+        )
+        .await?;
+
+    let start_rows = client.query(&start_stmt, &[&group_id, &since]).await?;
+    let change_rows = client.query(&changes_stmt, &[&group_id, &since]).await?;
+
+    let mut order: Vec<String> = Vec::new();
+    let mut by_member: HashMap<String, MemberItemsHistory> = HashMap::new();
+    for row in start_rows {
+        let member = member_entry(&mut order, &mut by_member, row.try_get("member_name")?);
+        let item_id: i32 = row.try_get("item_id")?;
+        member.start.push(item_id as i64);
+        member.start.push(row.try_get("quantity")?);
+    }
+    for row in change_rows {
+        let member = member_entry(&mut order, &mut by_member, row.try_get("member_name")?);
+        let time: DateTime<Utc> = row.try_get("time")?;
+        let item_id: i32 = row.try_get("item_id")?;
+        let quantity: i64 = row.try_get("quantity")?;
+        match member.changes.last_mut() {
+            Some(set) if set.time == time => {
+                set.items.push(item_id as i64);
+                set.items.push(quantity);
+            }
+            _ => member.changes.push(ItemChangeSet {
+                time,
+                items: vec![item_id as i64, quantity],
+            }),
+        }
+    }
+
+    order.sort();
+    let members = order
+        .into_iter()
+        .filter_map(|name| by_member.remove(&name))
+        .collect();
+    Ok(GroupItemsHistory { since, members })
+}
+
+fn member_entry<'a>(
+    order: &mut Vec<String>,
+    by_member: &'a mut HashMap<String, MemberItemsHistory>,
+    name: String,
+) -> &'a mut MemberItemsHistory {
+    by_member.entry(name.clone()).or_insert_with(|| {
+        order.push(name.clone());
+        MemberItemsHistory {
+            name,
+            start: Vec::new(),
+            changes: Vec::new(),
+        }
+    })
 }

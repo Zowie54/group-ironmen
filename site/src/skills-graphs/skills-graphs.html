@@ -1,3 +1,8 @@
+<div class="skills-graphs__view-toggle">
+  ${views.map((view) => `
+  <button class="men-button small skills-graphs__view-btn" data-view="${view.id}">${view.label}</button>
+  `).join('')}
+</div>
 <div class="skills-graphs__control-container">
   <button class="skills-graphs__refresh men-button">Refresh</button>
 
@@ -8,7 +13,7 @@
     <button class="men-button small skills-graphs__period-btn" data-period="Year">1Y</button>
   </div>
 
-  <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover">
+  <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover skills-graphs__skill-select-container">
     <select class="skills-graphs__skill-select">
       ${skillNames.map((skillName) => `
       <option value="${skillName}">${skillName}</option>

@@ -377,3 +377,69 @@ INSERT INTO groupironman.item_history (member_id, item_id, time, quantity) VALUE
         vec![("alice".to_string(), vec![12, 3, 4, 20, 21])]
     );
 }
+
+#[tokio::test]
+async fn test_group_items_history_gives_start_totals_and_later_changes() {
+    let _guard = TEST_MUTEX.lock().await;
+    let pool = create_test_pool().await;
+    let group_id = setup_test_group(&pool).await;
+    let client = pool.get().await.unwrap();
+    let alice = db::get_member_id(&client, group_id, "alice").await.unwrap();
+    let shared = db::get_member_id(&client, group_id, SHARED_MEMBER)
+        .await
+        .unwrap();
+
+    // Before the window: alice had 100 coins then 150, and 5 sharks that she
+    // ate (0). Inside the window: two recorder runs for alice, one for
+    // group storage.
+    client
+        .batch_execute(&format!(
+            r#"
+INSERT INTO groupironman.item_history (member_id, item_id, time, quantity) VALUES
+  ({a}, {c}, NOW() - interval '3 days', 100),
+  ({a}, {c}, NOW() - interval '2 days', 150),
+  ({a}, {s}, NOW() - interval '3 days', 5),
+  ({a}, {s}, NOW() - interval '2 days', 0),
+  ({a}, {c}, date_trunc('minute', NOW()) - interval '10 hours', 200),
+  ({a}, {s}, date_trunc('minute', NOW()) - interval '10 hours', 3),
+  ({a}, {c}, date_trunc('minute', NOW()) - interval '1 hour', 0),
+  ({sh}, 4151, NOW() - interval '30 minutes', 1)
+"#,
+            a = alice,
+            sh = shared,
+            c = COINS,
+            s = SHARK
+        ))
+        .await
+        .unwrap();
+
+    let since = chrono::Utc::now() - chrono::Duration::days(1);
+    let history = item_history::get_group_items_history(&client, group_id, since)
+        .await
+        .unwrap();
+    assert_eq!(history.since, since);
+
+    let names: Vec<&str> = history.members.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, vec![SHARED_MEMBER, "alice"]);
+
+    let a = &history.members[1];
+    assert_eq!(
+        a.start,
+        vec![COINS as i64, 150],
+        "sharks were at 0 at the start"
+    );
+    let changes: Vec<Vec<i64>> = a.changes.iter().map(|c| c.items.clone()).collect();
+    assert_eq!(
+        changes,
+        vec![
+            vec![SHARK as i64, 3, COINS as i64, 200],
+            vec![COINS as i64, 0]
+        ],
+        "one change set per recorder run, items sorted by id"
+    );
+
+    let sh = &history.members[0];
+    assert!(sh.start.is_empty());
+    assert_eq!(sh.changes.len(), 1);
+    assert_eq!(sh.changes[0].items, vec![4151, 1]);
+}

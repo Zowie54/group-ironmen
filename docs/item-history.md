@@ -59,3 +59,34 @@ from the group data as the final point.
 * **Tests:** `cargo test --test item_history_integration` (needs the
   `group_ironmen_test` database, like the existing integration tests) and
   `npm test -- item-history` in `site/`.
+
+## Wealth graphs
+
+The Graphs page has four views built on the same history: **Value (GE)**,
+**Value (HA)**, **Value added (GE)** and **Value added (HA)**. They show the
+group total, each member and group storage.
+
+`GET /api/group/{group}/get-items-history?period=Day|Week|Month|Year` returns
+every recorded item total over the period:
+
+```json
+{ "since": "2026-11-02T21:00:00Z",
+  "members": [{ "name": "Alice",
+                "start": [995, 150000, 4151, 1],
+                "changes": [{ "time": "2026-11-03T10:05:00Z", "items": [995, 90000, 385, 20] }] }] }
+```
+
+`start` is what the member held at `since` and `changes` are the totals that
+changed at each recorder run (flat item id / quantity pairs, 0 means gone).
+The site prices this in `site/src/data/value-history.js`:
+
+* Every point is valued at **today's** prices (GE from the site's price list,
+  HA from item data). The server keeps no old prices, and using one price list
+  means value added shows items gained or spent rather than GE swings.
+* Coins and platinum tokens count at face value. (The items page totals count
+  coins as 0, because the GE price list has no entry for them.)
+* Potion storage isn't recorded, so it isn't counted.
+* Before a member's first snapshot their value is unknown, not 0, so starting
+  to record doesn't show up as a huge gain.
+* Value added per bucket (hour for 24H, day for 7D/30D, month for 1Y) is the
+  value at the end of the bucket minus the value at its start.

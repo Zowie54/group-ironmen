@@ -58,6 +58,7 @@ async fn main() -> std::io::Result<()> {
             .service(authed::get_skill_data)
             .service(authed::get_item_history)
             .service(authed::get_location_history)
+            .service(authed::get_items_history)
             .service(authed::get_collection_log);
         let json_config = web::JsonConfig::default().limit(100000);
         let cors = Cors::default()

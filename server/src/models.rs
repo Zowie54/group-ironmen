@@ -98,6 +98,27 @@ pub struct MemberLocationHistory {
     pub name: String,
     pub history: Vec<[i64; 4]>,
 }
+/// Item quantities that changed at one recorder run. `items` is a flat list
+/// of item id / new total quantity pairs; a quantity of 0 means the item left.
+#[derive(Serialize)]
+pub struct ItemChangeSet {
+    pub time: DateTime<Utc>,
+    pub items: Vec<i64>,
+}
+/// Every recorded item total of one member over a window: what they held at
+/// the start of the window (`start`, flat id / quantity pairs) and each change
+/// after it, oldest first.
+#[derive(Serialize)]
+pub struct MemberItemsHistory {
+    pub name: String,
+    pub start: Vec<i64>,
+    pub changes: Vec<ItemChangeSet>,
+}
+#[derive(Serialize)]
+pub struct GroupItemsHistory {
+    pub since: DateTime<Utc>,
+    pub members: Vec<MemberItemsHistory>,
+}
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateGroup {

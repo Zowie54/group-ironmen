@@ -4,8 +4,8 @@ use crate::error::ApiError;
 use crate::item_history;
 use crate::location_history;
 use crate::models::{
-    AmIInGroupRequest, GroupMember, GroupSkillData, MemberItemHistory, MemberLocationHistory,
-    RenameGroupMember, SHARED_MEMBER,
+    AmIInGroupRequest, GroupItemsHistory, GroupMember, GroupSkillData, MemberItemHistory,
+    MemberLocationHistory, RenameGroupMember, SHARED_MEMBER,
 };
 use crate::validators::{valid_name, validate_member_prop_length, ArrayFormat};
 use actix_web::{delete, get, post, put, web, Error, HttpResponse};
@@ -298,6 +298,30 @@ pub async fn get_location_history(
     let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
     let history =
         location_history::get_location_history(&client, auth.group_id, member, from, to).await?;
+    Ok(web::Json(history))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GetItemsHistoryQuery {
+    pub period: SkillDataPeriod,
+}
+/// All item totals for the group over a period, for the wealth graphs.
+#[get("/get-items-history")]
+pub async fn get_items_history(
+    auth: Authenticated,
+    db_pool: web::Data<Pool>,
+    query: web::Query<GetItemsHistoryQuery>,
+) -> Result<web::Json<GroupItemsHistory>, Error> {
+    let days = match query.period {
+        SkillDataPeriod::Day => 1,
+        SkillDataPeriod::Week => 7,
+        SkillDataPeriod::Month => 30,
+        SkillDataPeriod::Year => 365,
+    };
+    let since = Utc::now() - chrono::Duration::days(days);
+    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
+    let history = item_history::get_group_items_history(&client, auth.group_id, since).await?;
     Ok(web::Json(history))
 }
 

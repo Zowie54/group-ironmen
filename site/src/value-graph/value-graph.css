@@ -1,0 +1,80 @@
+value-graph {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+.value-graph__container {
+  position: relative;
+  height: max(40vh, 300px);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.value-graph__message {
+  padding: 1em 2em 0 2em;
+  color: var(--secondary-text, #b0b0b0);
+}
+
+.value-graph__message:empty {
+  display: none;
+}
+
+.value-graph__table-container {
+  padding: 1em 2em 0 2em;
+  overflow-x: auto;
+}
+
+.value-graph__table-container table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 20px;
+}
+
+.value-graph__table-container th {
+  text-align: left;
+  padding: 4px 8px;
+  font-size: 16px;
+  font-weight: normal;
+  color: var(--secondary-text, #b0b0b0);
+  border-bottom: 1px solid var(--graph-grid-border);
+}
+
+.value-graph__table-container td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--graph-grid-border);
+}
+
+.value-graph__table-container td.number,
+.value-graph__table-container th.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.value-graph__total-row td {
+  font-weight: bold;
+  border-top: 2px solid var(--graph-grid-border);
+}
+
+.value-graph__dot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  margin-right: 0.5em;
+}
+
+.value-graph__up {
+  color: var(--positive, hsl(120, 60%, 50%));
+}
+
+.value-graph__down {
+  color: hsl(0, 70%, 60%);
+}
+
+.value-graph__note {
+  padding: 0.75em 2em 0 2em;
+  font-size: 14px;
+  color: var(--secondary-text, #b0b0b0);
+}

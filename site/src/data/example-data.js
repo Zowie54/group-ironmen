@@ -5,6 +5,7 @@ import { utility } from "../utility";
 import { SkillGraph } from "../skill-graph/skill-graph";
 import { GroupData } from "./group-data";
 import { AchievementDiary } from "./diaries";
+import { memberInventoryFields } from "./member-data";
 
 class ExampleData {
   enable() {
@@ -370,6 +371,54 @@ class ExampleData {
       }
     }
     return points;
+  }
+
+  // Fake history of every item for the demo group, for the wealth graphs.
+  // Walks backwards from each member's current items: at each fake recorder
+  // run a few items had a smaller (sometimes larger) amount before, so wealth
+  // mostly grows over the window.
+  getItemsHistory(period, groupData) {
+    const days = { Day: 1, Week: 7, Month: 30, Year: 365 }[period] || 1;
+    const runs = { Day: 24, Week: 50, Month: 90, Year: 200 }[period] || 24;
+    const now = Date.now();
+    const since = now - days * 24 * 3600 * 1000;
+    const members = [];
+
+    for (const member of groupData.members.values()) {
+      const quantities = new Map();
+      for (const item of member.itemsIn(...memberInventoryFields)) {
+        quantities.set(item.id, (quantities.get(item.id) || 0) + item.quantity);
+      }
+      if (quantities.size === 0) continue;
+
+      const ids = [...quantities.keys()];
+      const times = Array.from({ length: runs }, () => since + Math.random() * (now - since)).sort((a, b) => b - a);
+      const changes = [];
+      for (const time of times) {
+        const items = [];
+        const picked = new Set();
+        const count = 1 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < count; ++i) {
+          const id = ids[Math.floor(Math.random() * ids.length)];
+          const quantity = quantities.get(id) || 0;
+          if (picked.has(id)) continue;
+          picked.add(id);
+          items.push(id, quantity);
+          const factor = Math.random() < 0.1 ? 0 : 0.6 + Math.random() * 0.48;
+          quantities.set(id, Math.round(quantity * factor));
+        }
+        changes.push({ time: new Date(time).toISOString(), items });
+      }
+      changes.reverse();
+
+      const start = [];
+      for (const [id, quantity] of quantities) {
+        if (quantity > 0) start.push(id, quantity);
+      }
+      members.push({ name: member.name, start, changes });
+    }
+
+    return { since: new Date(since).toISOString(), members };
   }
 
   getCollectionLog() {

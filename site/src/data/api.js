@@ -47,6 +47,10 @@ class Api {
     return `${this.baseUrl}/group/${this.groupName}/get-location-history`;
   }
 
+  get itemsHistoryUrl() {
+    return `${this.baseUrl}/group/${this.groupName}/get-items-history`;
+  }
+
   get captchaEnabledUrl() {
     return `${this.baseUrl}/captcha-enabled`;
   }
@@ -230,6 +234,22 @@ class Api {
     });
     if (member) params.set("member", member);
     const response = await fetch(`${this.locationHistoryUrl}?${params}`, {
+      headers: {
+        Authorization: this.groupToken,
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return response.json();
+  }
+
+  async getItemsHistory(period) {
+    if (this.exampleDataEnabled) {
+      return exampleData.getItemsHistory(period, groupData);
+    }
+
+    const response = await fetch(`${this.itemsHistoryUrl}?period=${encodeURIComponent(period)}`, {
       headers: {
         Authorization: this.groupToken,
       },

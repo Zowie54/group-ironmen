@@ -24,7 +24,15 @@ skills-graphs {
   gap: 4px;
 }
 
-.skills-graphs__period-btn.active {
+.skills-graphs__view-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.skills-graphs__period-btn.active,
+.skills-graphs__view-btn.active {
   background: rgb(66, 55, 38);
   outline: 1px solid rgb(200, 200, 200);
 }
@@ -34,4 +42,8 @@ skills-graphs {
   inset: 0;
   background: rgba(0, 0, 0, 0.6);
   z-index: 10;
+}
+
+.skills-graphs__skill-select-container[hidden] {
+  display: none;
 }
