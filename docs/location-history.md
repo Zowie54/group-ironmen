@@ -12,6 +12,13 @@ The map page has a **History** bar under the member buttons. Pick **Trail** or
 * **Heatmap** colors tiles by time spent there, on the floor being shown.
   Zoomed out, tiles are grouped into 2x2 or 4x4 cells so they stay visible.
   Hover a cell to see the time per member.
+* **Area totals:** with the heatmap on, Shift+drag a box on the map (or press
+  **Select area**, then drag, which also works on touch screens). A label on
+  the box shows the total time inside it, the time per member, and the box
+  size in tiles. It uses the same capped time as the heatmap and counts exact
+  tiles, even when the heatmap is drawn in bigger cells. The box stays put
+  while you pan and zoom, and updates when you change member or range. Click
+  without dragging or press Esc to clear it.
 * **Go to** centers the map on the history. The status text says how many
   points are on the floor being shown and which other floors have some.
 * While history is on it refreshes every 30 seconds.

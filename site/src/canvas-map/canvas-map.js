@@ -2,7 +2,7 @@ import { BaseElement } from "../base-element/base-element";
 import { tooltipManager } from "../rs-tooltip/tooltip-manager";
 import { utility } from "../utility";
 import { Animation } from "./animation";
-import { buildHeatmap, formatDuration, nearestPoint, splitTrail } from "../data/location-history";
+import { buildHeatmap, formatDuration, nearestPoint, splitTrail, timeInArea } from "../data/location-history";
 
 export const ICON_SPRITE_SIZE = 15;
 
@@ -43,6 +43,7 @@ export class CanvasMap extends BaseElement {
     this.eventListener(this, "mouseenter", this.stopDragging.bind(this));
     this.eventListener(this, "touchcancel", this.stopDragging.bind(this));
     this.eventListener(window, "resize", this.onResize.bind(this));
+    this.eventListener(window, "keydown", this.onKeyDown.bind(this));
     this.playerMarkers = new Map();
     this.interactingMarkers = new Set();
     this.subscribe("members-updated", this.handleUpdatedMembers.bind(this));
@@ -507,6 +508,7 @@ export class CanvasMap extends BaseElement {
         labelStroke: "black",
       });
       this.drawCursorTile();
+      if (this.canSelectArea()) this.drawAreaSelection();
     }
 
     this.updateRequested = doAnotherUpdate ? Math.max(1, this.updateRequested) : this.updateRequested;
@@ -529,7 +531,161 @@ export class CanvasMap extends BaseElement {
     this.heatmapCache = new Map();
     this.trailCache = null;
     this.hideLocationHistoryTooltip();
+    if (!this.canSelectArea()) {
+      this.clearAreaSelection();
+    } else if (this.areaSelection && !this.areaSelection.dragging) {
+      // New data for the same box (refresh, or another member or range).
+      this.computeAreaSelection();
+    }
     this.requestUpdate();
+  }
+
+  // ---- Area selection: drag a box on the heatmap to total the time inside ----
+
+  canSelectArea() {
+    return this.locationHistory?.mode === "heatmap";
+  }
+
+  setAreaSelectMode(enabled) {
+    this.areaSelectMode = enabled;
+    this.classList.toggle("selecting-area", enabled);
+  }
+
+  clientToWorldTile(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const zoom = this.camera.zoom.current;
+    const x = Math.floor((clientX - rect.left + this.camera.x.current) / this.pixelsPerGameTile / zoom);
+    const y = Math.floor(
+      (this.camera.y.current - (clientY - rect.top)) / this.pixelsPerGameTile / zoom +
+        this.tileSize / this.pixelsPerGameTile
+    );
+    return [x, y];
+  }
+
+  beginAreaSelection(clientX, clientY) {
+    const [x, y] = this.clientToWorldTile(clientX, clientY);
+    this.hideLocationHistoryTooltip();
+    this.pendingMapLink = null;
+    this.areaSelection = { x1: x, y1: y, x2: x, y2: y, plane: this.plane - 1, dragging: true, moved: false };
+    this.requestUpdate();
+  }
+
+  updateAreaSelection(clientX, clientY) {
+    const [x, y] = this.clientToWorldTile(clientX, clientY);
+    const selection = this.areaSelection;
+    if (x !== selection.x2 || y !== selection.y2) {
+      selection.x2 = x;
+      selection.y2 = y;
+      selection.moved = true;
+      this.computeAreaSelection();
+      this.requestUpdate();
+    }
+  }
+
+  finishAreaSelection() {
+    const selection = this.areaSelection;
+    selection.dragging = false;
+    // A click without a drag clears the box.
+    if (!selection.moved) {
+      this.clearAreaSelection();
+      return;
+    }
+    this.computeAreaSelection();
+    this.requestUpdate();
+  }
+
+  computeAreaSelection() {
+    const s = this.areaSelection;
+    if (!s || !this.locationHistory) return;
+    s.box = {
+      minX: Math.min(s.x1, s.x2),
+      maxX: Math.max(s.x1, s.x2),
+      minY: Math.min(s.y1, s.y2),
+      maxY: Math.max(s.y1, s.y2),
+    };
+    s.stats = timeInArea(this.locationHistory.series, s.plane, s.box, this.locationHistory.to);
+    this.dispatchEvent(new CustomEvent("area-selected", { detail: { selection: s } }));
+  }
+
+  clearAreaSelection() {
+    if (!this.areaSelection) return;
+    this.areaSelection = null;
+    this.dispatchEvent(new CustomEvent("area-selected", { detail: { selection: null } }));
+    this.requestUpdate();
+  }
+
+  onKeyDown(event) {
+    if (event.key === "Escape" && this.areaSelection) this.clearAreaSelection();
+  }
+
+  drawAreaSelection() {
+    const s = this.areaSelection;
+    if (!s?.box || s.plane !== this.plane - 1) return;
+    const { minX, maxX, minY, maxY } = s.box;
+    const zoom = this.camera.zoom.current;
+    const [left, top] = this.rawTileToCanvas(minX, maxY);
+    const width = (maxX - minX + 1) * this.pixelsPerGameTile;
+    const height = (maxY - minY + 1) * this.pixelsPerGameTile;
+
+    this.ctx.save();
+    this.ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    this.ctx.fillRect(left, top, width, height);
+    this.ctx.lineWidth = 4 / zoom;
+    this.ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+    this.ctx.strokeRect(left, top, width, height);
+    this.ctx.lineWidth = 2 / zoom;
+    this.ctx.setLineDash([6 / zoom, 4 / zoom]);
+    this.ctx.strokeStyle = "#ffffff";
+    this.ctx.strokeRect(left, top, width, height);
+    this.ctx.restore();
+
+    this.drawAreaSelectionLabel(left + width, top);
+  }
+
+  // A tooltip-style box pinned to the selection's top-right corner, drawn in
+  // screen pixels so it stays readable at any zoom.
+  drawAreaSelectionLabel(canvasRight, canvasTop) {
+    const s = this.areaSelection;
+    const { ms, members } = s.stats || { ms: 0, members: {} };
+    const tilesWide = s.box.maxX - s.box.minX + 1;
+    const tilesHigh = s.box.maxY - s.box.minY + 1;
+    const lines = [ms > 0 ? `Total: ${formatDuration(ms)}` : "No time here"];
+    const names = Object.keys(members).sort((a, b) => members[b] - members[a]);
+    if (names.length > 1) {
+      for (const name of names) lines.push(`${name}: ${formatDuration(members[name])}`);
+    } else if (names.length === 1) {
+      lines.push(names[0]);
+    }
+    lines.push(`${tilesWide} x ${tilesHigh} tiles`);
+
+    const zoom = this.camera.zoom.current;
+    let x = canvasRight * zoom - this.camera.x.current + 8;
+    let y = canvasTop * zoom + this.camera.y.current;
+    this.ctx.save();
+    this.ctx.resetTransform();
+    this.ctx.font = "18px rssmall";
+    const lineHeight = 18;
+    const padding = 6;
+    const textWidth = Math.max(...lines.map((line) => this.ctx.measureText(line).width));
+    const boxWidth = textWidth + padding * 2;
+    const boxHeight = lines.length * lineHeight + padding * 2;
+    // Keep it on screen.
+    if (x + boxWidth > this.canvas.width) x = Math.max(0, this.canvas.width - boxWidth - 4);
+    y = Math.min(Math.max(y, 4), this.canvas.height - boxHeight - 4);
+
+    this.ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+    this.ctx.fillRect(x, y, boxWidth, boxHeight);
+    this.ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+    this.ctx.lineWidth = 1;
+    this.ctx.strokeRect(x + 0.5, y + 0.5, boxWidth - 1, boxHeight - 1);
+    this.ctx.fillStyle = "#ffffff";
+    this.ctx.textAlign = "left";
+    this.ctx.textBaseline = "top";
+    lines.forEach((line, i) => {
+      this.ctx.fillStyle = i === 0 ? "#ffff00" : "#ffffff";
+      this.ctx.fillText(line, x + padding, y + padding + i * lineHeight);
+    });
+    this.ctx.restore();
   }
 
   // Raw game tile (as stored by the server) to the canvas position of its
@@ -1061,6 +1217,10 @@ export class CanvasMap extends BaseElement {
   }
 
   onPointerDown(event) {
+    if (event.button === 0 && this.canSelectArea() && (event.shiftKey || this.areaSelectMode)) {
+      this.beginAreaSelection(event.clientX, event.clientY);
+      return;
+    }
     const link = this.getLinkAtClient(event.clientX, event.clientY);
     if (link) {
       this.beginMapLinkPress(link, event.clientX, event.clientY);
@@ -1119,6 +1279,10 @@ export class CanvasMap extends BaseElement {
   }
 
   stopDragging() {
+    if (this.areaSelection?.dragging) {
+      this.finishAreaSelection();
+      return;
+    }
     if (this.pendingMapLink) {
       if (!this.pointerDragged) {
         this.goToMapLink(this.pendingMapLink.destination);
@@ -1147,6 +1311,11 @@ export class CanvasMap extends BaseElement {
   }
 
   onPointerMove(event) {
+    if (this.areaSelection?.dragging) {
+      this.processPointerMove(event.clientX, event.clientY);
+      this.updateAreaSelection(event.clientX, event.clientY);
+      return;
+    }
     if (this.pendingMapLink) {
       if (this.checkMapLinkDragThreshold(event.clientX, event.clientY)) {
         this.processPointerMove(event.clientX, event.clientY);
@@ -1175,6 +1344,13 @@ export class CanvasMap extends BaseElement {
   onTouchMove(event) {
     if (event.touches.length === 1) {
       const touch = event.touches[0];
+      if (this.areaSelectMode && this.canSelectArea()) {
+        event.preventDefault();
+        if (!this.areaSelection?.dragging) this.beginAreaSelection(touch.clientX, touch.clientY);
+        this.processPointerMove(touch.clientX, touch.clientY);
+        this.updateAreaSelection(touch.clientX, touch.clientY);
+        return;
+      }
       if (this.pendingMapLink) {
         if (this.checkMapLinkDragThreshold(touch.clientX, touch.clientY)) {
           this.processPointerMove(touch.clientX, touch.clientY);

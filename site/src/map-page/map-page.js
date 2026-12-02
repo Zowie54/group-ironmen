@@ -40,6 +40,7 @@ export class MapPage extends BaseElement {
     this.historyLegend = this.querySelector(".map-page__history-legend");
     this.historyStatus = this.querySelector(".map-page__history-status");
     this.historyGoTo = this.querySelector(".map-page__history-goto");
+    this.historySelectArea = this.querySelector(".map-page__history-select-area");
     this.historyMode = "off";
     this.historyRange.value = "24h";
     this.memberNames = [];
@@ -49,6 +50,8 @@ export class MapPage extends BaseElement {
     this.eventListener(this.historyMember, "change", () => this.loadHistory());
     this.eventListener(this.historyRange, "change", () => this.loadHistory());
     this.eventListener(this.historyGoTo, "click", this.goToHistory.bind(this));
+    this.eventListener(this.historySelectArea, "click", () => this.setAreaSelectMode(!this.areaSelectMode));
+    this.eventListener(this.worldMap, "area-selected", this.handleAreaSelected.bind(this));
     this.updateHistoryControls();
 
     this.subscribe("members-updated", this.handleUpdatedMembers.bind(this));
@@ -62,6 +65,7 @@ export class MapPage extends BaseElement {
     super.disconnectedCallback();
     this.stopHistoryRefresh();
     this.worldMap.setLocationHistory(null);
+    this.worldMap.setAreaSelectMode(false);
     this.worldMap.classList.remove("interactable");
     document.querySelector(".authed-section").classList.remove("no-pointer-events");
   }
@@ -134,8 +138,22 @@ export class MapPage extends BaseElement {
     if (this.historyMode !== "off") this.loadHistory();
   }
 
+  setAreaSelectMode(enabled) {
+    this.areaSelectMode = enabled;
+    this.historySelectArea.classList.toggle("active", enabled);
+    this.worldMap.setAreaSelectMode(enabled);
+  }
+
+  handleAreaSelected(event) {
+    this.areaSelection = event.detail.selection;
+    // Once a box is drawn, go back to panning so the map can be moved around it.
+    if (this.areaSelection && !this.areaSelection.dragging && this.areaSelectMode) this.setAreaSelectMode(false);
+    this.updateHistoryStatus();
+  }
+
   setHistoryMode(mode) {
     const wasOff = this.historyMode === "off";
+    if (mode !== "heatmap") this.setAreaSelectMode(false);
     this.historyMode = mode;
     this.updateHistoryControls();
     if (mode === "off") {
@@ -153,6 +171,7 @@ export class MapPage extends BaseElement {
 
   updateHistoryControls() {
     this.history.classList.toggle("map-page__history--on", this.historyMode !== "off");
+    this.history.classList.toggle("map-page__history--heatmap", this.historyMode === "heatmap");
     this.historyModeButtons.forEach((button) =>
       button.classList.toggle("active", button.dataset.mode === this.historyMode)
     );
@@ -244,6 +263,9 @@ export class MapPage extends BaseElement {
       .map(({ p }) => p + 1);
     let text = counts[plane] > 0 ? `${counts[plane].toLocaleString()} points on this plane.` : "Nothing on this plane.";
     if (others.length) text += ` Also on plane ${others.join(", ")}.`;
+    if (this.historyMode === "heatmap" && !this.areaSelection) {
+      text += " Shift+drag or Select area to total an area.";
+    }
     this.historyStatus.innerText = text;
   }
 

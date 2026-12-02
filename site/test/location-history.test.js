@@ -8,6 +8,7 @@ import {
   parseLocationHistory,
   pointsPerPlane,
   splitTrail,
+  timeInArea,
 } from "../src/data/location-history";
 
 const p = (seconds, x, y, plane = 0) => ({ t: seconds * 1000, x, y, plane });
@@ -70,5 +71,19 @@ describe("location history", () => {
     const series = [{ name: "alice", points: [p(0, 10, 10), p(10, 12, 10, 1)] }];
     expect(nearestPoint(series, 0, 11, 10, 2).point).toEqual(p(0, 10, 10));
     expect(nearestPoint(series, 0, 20, 10, 2)).toBeNull();
+  });
+
+  it("totals capped time inside a box on one plane", () => {
+    const series = [
+      { name: "alice", points: [p(0, 10, 10), p(60, 20, 20), p(120, 10, 10, 1), p(180, 11, 11)] },
+      { name: "bob", points: [p(0, 12, 12), p(3600, 50, 50)] },
+    ];
+    const box = { minX: 10, maxX: 12, minY: 10, maxY: 12 };
+    const to = 3660 * 1000;
+    expect(timeInArea(series, 0, box, to)).toEqual({
+      ms: 60 * 1000 + MAX_DWELL_MS + MAX_DWELL_MS,
+      members: { alice: 60 * 1000 + MAX_DWELL_MS, bob: MAX_DWELL_MS },
+    });
+    expect(timeInArea(series, 0, { minX: 0, maxX: 1, minY: 0, maxY: 1 }, to)).toEqual({ ms: 0, members: {} });
   });
 });

@@ -48,7 +48,8 @@ map-page {
 .map-page__history:not(.map-page__history--on) .map-page__history-range,
 .map-page__history:not(.map-page__history--on) .map-page__history-goto,
 .map-page__history:not(.map-page__history--on) .map-page__history-legend,
-.map-page__history:not(.map-page__history--on) .map-page__history-status {
+.map-page__history:not(.map-page__history--on) .map-page__history-status,
+.map-page__history:not(.map-page__history--heatmap) .map-page__history-select-area {
   display: none;
 }
 

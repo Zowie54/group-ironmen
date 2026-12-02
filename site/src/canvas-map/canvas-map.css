@@ -13,3 +13,8 @@ canvas-map.dragging {
   bottom: 0;
   left: 8px;
 }
+
+canvas-map.selecting-area,
+canvas-map.selecting-area.dragging {
+  cursor: crosshair;
+}

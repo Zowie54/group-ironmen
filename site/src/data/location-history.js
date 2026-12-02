@@ -137,6 +137,28 @@ export function buildHeatmap(series, plane, cellSize, to) {
   return { cells, max };
 }
 
+/**
+ * Time spent inside a box of tiles on one plane, in total and per member.
+ * Uses the same capped dwell times as the heatmap, so the total matches the
+ * cells inside the box.
+ * @param {{minX: number, maxX: number, minY: number, maxY: number}} box inclusive tile bounds
+ * @returns {{ms: number, members: Object<string, number>}}
+ */
+export function timeInArea(series, plane, box, to) {
+  let ms = 0;
+  const members = {};
+  for (const { name, points } of series) {
+    const dwell = dwellTimes(points, to);
+    for (let i = 0; i < points.length; ++i) {
+      const p = points[i];
+      if (p.plane !== plane || p.x < box.minX || p.x > box.maxX || p.y < box.minY || p.y > box.maxY) continue;
+      ms += dwell[i];
+      members[name] = (members[name] || 0) + dwell[i];
+    }
+  }
+  return { ms, members };
+}
+
 /** Planes (raw, 0-3) that have any point, with how many points each. */
 export function pointsPerPlane(series) {
   const counts = [0, 0, 0, 0];
