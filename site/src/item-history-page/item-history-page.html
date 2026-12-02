@@ -1,0 +1,28 @@
+<div class="item-history-page__head rsborder-tiny rsbackground">
+  <men-link link-href="/group/items" class="item-history-page__back">
+    <button class="men-button small" type="button">&larr; Items</button>
+  </men-link>
+  ${this.itemValid ? `
+  <img class="item-history-page__image" src="${Item.imageUrl(this.itemId, 1)}" alt="" />
+  <h2 class="item-history-page__title">${Item.itemName(this.itemId)}</h2>
+  <a class="item-history-page__wiki" href="https://oldschool.runescape.wiki/w/Special:Lookup?type=item&id=${this.itemId}" target="_blank" rel="noopener noreferrer">Wiki</a>
+  ` : `<h2 class="item-history-page__title">Unknown item</h2>`}
+</div>
+
+<div class="item-history-page__controls">
+  <div class="item-history-page__period-toggle">
+    <button class="men-button small item-history-page__period-btn" data-period="Day">24H</button>
+    <button class="men-button small item-history-page__period-btn" data-period="Week">7D</button>
+    <button class="men-button small item-history-page__period-btn" data-period="Month">30D</button>
+    <button class="men-button small item-history-page__period-btn" data-period="Year">1Y</button>
+    <button class="men-button small item-history-page__period-btn" data-period="All">All</button>
+  </div>
+</div>
+
+<div class="item-history-page__body rsborder rsbackground">
+  <div class="item-history-page__chart-container">
+    <canvas></canvas>
+  </div>
+  <div class="item-history-page__message"></div>
+  <div class="item-history-page__table-container"></div>
+</div>

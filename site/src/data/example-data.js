@@ -226,6 +226,31 @@ class ExampleData {
     return result;
   }
 
+  // Fake item history for the demo group: a random walk per member over the
+  // last 30 days that ends at the member's current amount.
+  getItemHistory(itemId, groupData) {
+    const now = Date.now();
+    const start = now - 30 * 24 * 3600 * 1000;
+    const result = [];
+    for (const member of groupData.members.values()) {
+      const current = member.totalItemQuantity(itemId);
+      if (!current) continue;
+
+      const points = [];
+      let quantity = current;
+      let time = now - Math.random() * 3600 * 1000;
+      while (time > start) {
+        points.push({ time: new Date(time).toISOString(), quantity });
+        const step = Math.max(1, Math.round(current * 0.15 * Math.random()));
+        quantity = Math.max(0, quantity + (Math.random() > 0.55 ? step : -step));
+        time -= Math.random() * 2 * 24 * 3600 * 1000;
+      }
+      points.reverse();
+      result.push({ name: member.name, history: points });
+    }
+    return result;
+  }
+
   getCollectionLog() {
     return {};
   }

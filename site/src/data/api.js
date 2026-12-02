@@ -39,6 +39,10 @@ class Api {
     return `${this.baseUrl}/group/${this.groupName}/get-skill-data`;
   }
 
+  get itemHistoryUrl() {
+    return `${this.baseUrl}/group/${this.groupName}/get-item-history`;
+  }
+
   get captchaEnabledUrl() {
     return `${this.baseUrl}/captcha-enabled`;
   }
@@ -188,6 +192,22 @@ class Api {
       });
       return response.json();
     }
+  }
+
+  async getItemHistory(itemId) {
+    if (this.exampleDataEnabled) {
+      return exampleData.getItemHistory(itemId, groupData);
+    }
+
+    const response = await fetch(`${this.itemHistoryUrl}?item_id=${encodeURIComponent(itemId)}`, {
+      headers: {
+        Authorization: this.groupToken,
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return response.json();
   }
 
   async getCaptchaEnabled() {

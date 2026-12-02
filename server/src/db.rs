@@ -101,15 +101,22 @@ pub async fn delete_collection_log_data_for_member(
     transaction: &Transaction<'_>,
     member_id: i64,
 ) -> Result<(), ApiError> {
-    let a = "DELETE FROM groupironman.collection_log WHERE member_id=$1";
-    let delete_collection_stmt = transaction.prepare_cached(a).await?;
-    transaction
-        .execute(&delete_collection_stmt, &[&member_id])
-        .await?;
-
-    let b = "DELETE FROM groupironman.collection_log_new WHERE member_id=$1";
-    let delete_new_stmt = transaction.prepare_cached(b).await?;
-    transaction.execute(&delete_new_stmt, &[&member_id]).await?;
+    // These legacy tables only exist on databases that ran the old
+    // add_collection_log migration. A fresh database never creates them, so
+    // skip them there instead of failing the whole member deletion.
+    for table in ["collection_log", "collection_log_new"] {
+        let exists: bool = transaction
+            .query_one(
+                "SELECT to_regclass($1) IS NOT NULL",
+                &[&format!("groupironman.{}", table)],
+            )
+            .await?
+            .try_get(0)?;
+        if exists {
+            let stmt = format!("DELETE FROM groupironman.{} WHERE member_id=$1", table);
+            transaction.execute(&stmt, &[&member_id]).await?;
+        }
+    }
 
     Ok(())
 }
@@ -894,6 +901,8 @@ ADD COLUMN IF NOT EXISTS potion_storage INTEGER[]
         commit_migration(&transaction, "add_potion_storage").await?;
         transaction.commit().await?;
     }
+
+    crate::item_history::migrate(client).await?;
 
     Ok(())
 }

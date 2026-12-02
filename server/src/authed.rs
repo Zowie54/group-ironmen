@@ -1,8 +1,10 @@
 use crate::auth_middleware::Authenticated;
 use crate::db;
 use crate::error::ApiError;
+use crate::item_history;
 use crate::models::{
-    AmIInGroupRequest, GroupMember, GroupSkillData, RenameGroupMember, SHARED_MEMBER,
+    AmIInGroupRequest, GroupMember, GroupSkillData, MemberItemHistory, RenameGroupMember,
+    SHARED_MEMBER,
 };
 use crate::validators::{valid_name, validate_member_prop_length, ArrayFormat};
 use actix_web::{delete, get, post, put, web, Error, HttpResponse};
@@ -240,6 +242,27 @@ pub async fn get_skill_data(
     let group_skill_data =
         db::get_skills_for_period(&client, auth.group_id, aggregate_period).await?;
     Ok(web::Json(group_skill_data))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GetItemHistoryQuery {
+    pub item_id: i32,
+}
+#[get("/get-item-history")]
+pub async fn get_item_history(
+    auth: Authenticated,
+    db_pool: web::Data<Pool>,
+    query: web::Query<GetItemHistoryQuery>,
+) -> Result<web::Json<Vec<MemberItemHistory>>, Error> {
+    if query.item_id <= 0 {
+        return Err(
+            ApiError::GroupMemberValidationError("item_id must be positive".to_string()).into(),
+        );
+    }
+    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
+    let history = item_history::get_item_history(&client, auth.group_id, query.item_id).await?;
+    Ok(web::Json(history))
 }
 
 #[get("/am-i-logged-in")]

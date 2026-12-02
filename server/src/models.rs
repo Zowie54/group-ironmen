@@ -81,6 +81,16 @@ pub struct MemberSkillData {
     pub skill_data: Vec<AggregateSkillData>,
 }
 pub type GroupSkillData = Vec<MemberSkillData>;
+#[derive(Serialize)]
+pub struct ItemHistoryPoint {
+    pub time: DateTime<Utc>,
+    pub quantity: i64,
+}
+#[derive(Serialize)]
+pub struct MemberItemHistory {
+    pub name: String,
+    pub history: Vec<ItemHistoryPoint>,
+}
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateGroup {

@@ -54,6 +54,11 @@ export class InventoryItem extends BaseElement {
       }
     }
 
+    // Item names open the item history page. Potion storage cards count doses,
+    // which item history does not track, so they keep the wiki link.
+    const nameLink = this.isPotionStorage
+      ? `<a class="rstext" href="${item.wikiLink}" target="_blank">${item.name}</a>`
+      : `<men-link class="rstext" link-href="/group/item-history?id=${item.id}">${item.name}</men-link>`;
     const badge = this.isPotionStorage ? '<span class="inventory-item__badge">Potion storage</span>' : "";
     const quantityLabel = this.isPotionStorage ? "Doses" : "Quantity";
 
