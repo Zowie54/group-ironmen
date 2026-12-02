@@ -91,6 +91,13 @@ pub struct MemberItemHistory {
     pub name: String,
     pub history: Vec<ItemHistoryPoint>,
 }
+/// Each point is `[unix_seconds, x, y, plane]`. Arrays instead of objects
+/// because a busy week can be tens of thousands of points.
+#[derive(Serialize)]
+pub struct MemberLocationHistory {
+    pub name: String,
+    pub history: Vec<[i64; 4]>,
+}
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateGroup {

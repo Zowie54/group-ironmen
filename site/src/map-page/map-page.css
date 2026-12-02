@@ -15,3 +15,72 @@ map-page {
 .map-page__focus-player-buttons > button + button {
   margin-left: 6px;
 }
+
+.map-page__history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 6px 4px 0;
+  padding: 6px 8px;
+  width: fit-content;
+  max-width: calc(100% - 8px);
+  box-sizing: border-box;
+}
+
+.map-page__history-title {
+  font-size: 18px;
+  color: var(--orange);
+  text-shadow: 1px 1px var(--black);
+}
+
+.map-page__history-modes {
+  display: flex;
+  gap: 4px;
+}
+
+.map-page__history-member,
+.map-page__history-range {
+  max-width: 160px;
+}
+
+.map-page__history:not(.map-page__history--on) .map-page__history-member,
+.map-page__history:not(.map-page__history--on) .map-page__history-range,
+.map-page__history:not(.map-page__history--on) .map-page__history-goto,
+.map-page__history:not(.map-page__history--on) .map-page__history-legend,
+.map-page__history:not(.map-page__history--on) .map-page__history-status {
+  display: none;
+}
+
+.map-page__history-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 16px;
+}
+
+.map-page__history-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
+}
+
+.map-page__history-ramp {
+  display: inline-block;
+  width: 90px;
+  height: 10px;
+  margin: 0 4px;
+  vertical-align: middle;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.map-page__history-status {
+  font-size: 16px;
+  opacity: 0.85;
+}

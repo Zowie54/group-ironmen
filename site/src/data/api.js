@@ -43,6 +43,10 @@ class Api {
     return `${this.baseUrl}/group/${this.groupName}/get-item-history`;
   }
 
+  get locationHistoryUrl() {
+    return `${this.baseUrl}/group/${this.groupName}/get-location-history`;
+  }
+
   get captchaEnabledUrl() {
     return `${this.baseUrl}/captcha-enabled`;
   }
@@ -200,6 +204,32 @@ class Api {
     }
 
     const response = await fetch(`${this.itemHistoryUrl}?item_id=${encodeURIComponent(itemId)}`, {
+      headers: {
+        Authorization: this.groupToken,
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return response.json();
+  }
+
+  /**
+   * @param {string|null} member member name, or null for everyone
+   * @param {number} from ms timestamp
+   * @param {number} to ms timestamp
+   */
+  async getLocationHistory(member, from, to) {
+    if (this.exampleDataEnabled) {
+      return exampleData.getLocationHistory(member, from, to);
+    }
+
+    const params = new URLSearchParams({
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+    });
+    if (member) params.set("member", member);
+    const response = await fetch(`${this.locationHistoryUrl}?${params}`, {
       headers: {
         Authorization: this.groupToken,
       },

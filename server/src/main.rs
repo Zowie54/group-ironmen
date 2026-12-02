@@ -3,6 +3,7 @@ use server::authed;
 use server::config::Config;
 use server::db;
 use server::item_history;
+use server::location_history;
 use server::models;
 use server::unauthed;
 use server::update_batcher;
@@ -31,6 +32,7 @@ async fn main() -> std::io::Result<()> {
     unauthed::start_ge_updater();
     unauthed::start_skills_aggregator(pool.clone());
     item_history::start_item_history_recorder(pool.clone());
+    location_history::start_location_history_recorder(pool.clone());
 
     let update_batcher_pool = config.pg.create_pool(None, NoTls).unwrap();
     let (tx, rx) = mpsc::channel::<models::GroupMember>(10000);
@@ -55,6 +57,7 @@ async fn main() -> std::io::Result<()> {
             .service(authed::am_i_in_group)
             .service(authed::get_skill_data)
             .service(authed::get_item_history)
+            .service(authed::get_location_history)
             .service(authed::get_collection_log);
         let json_config = web::JsonConfig::default().limit(100000);
         let cors = Cors::default()

@@ -2,9 +2,10 @@ use crate::auth_middleware::Authenticated;
 use crate::db;
 use crate::error::ApiError;
 use crate::item_history;
+use crate::location_history;
 use crate::models::{
-    AmIInGroupRequest, GroupMember, GroupSkillData, MemberItemHistory, RenameGroupMember,
-    SHARED_MEMBER,
+    AmIInGroupRequest, GroupMember, GroupSkillData, MemberItemHistory, MemberLocationHistory,
+    RenameGroupMember, SHARED_MEMBER,
 };
 use crate::validators::{valid_name, validate_member_prop_length, ArrayFormat};
 use actix_web::{delete, get, post, put, web, Error, HttpResponse};
@@ -262,6 +263,41 @@ pub async fn get_item_history(
     }
     let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
     let history = item_history::get_item_history(&client, auth.group_id, query.item_id).await?;
+    Ok(web::Json(history))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GetLocationHistoryQuery {
+    pub member: Option<String>,
+    pub from: Option<DateTime<Utc>>,
+    pub to: Option<DateTime<Utc>>,
+}
+/// Defaults to the last 24 hours for every member.
+#[get("/get-location-history")]
+pub async fn get_location_history(
+    auth: Authenticated,
+    db_pool: web::Data<Pool>,
+    query: web::Query<GetLocationHistoryQuery>,
+) -> Result<web::Json<Vec<MemberLocationHistory>>, Error> {
+    let to = query.to.unwrap_or_else(Utc::now);
+    let from = query.from.unwrap_or(to - chrono::Duration::hours(24));
+    if from >= to {
+        return Err(
+            ApiError::GroupMemberValidationError("from must be before to".to_string()).into(),
+        );
+    }
+    if to - from > chrono::Duration::days(location_history::MAX_QUERY_RANGE_DAYS) {
+        return Err(ApiError::GroupMemberValidationError(format!(
+            "time range can be at most {} days",
+            location_history::MAX_QUERY_RANGE_DAYS
+        ))
+        .into());
+    }
+    let member = query.member.as_deref().filter(|m| !m.is_empty());
+    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
+    let history =
+        location_history::get_location_history(&client, auth.group_id, member, from, to).await?;
     Ok(web::Json(history))
 }
 

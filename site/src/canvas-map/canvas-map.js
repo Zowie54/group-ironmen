@@ -2,8 +2,23 @@ import { BaseElement } from "../base-element/base-element";
 import { tooltipManager } from "../rs-tooltip/tooltip-manager";
 import { utility } from "../utility";
 import { Animation } from "./animation";
+import { buildHeatmap, formatDuration, nearestPoint, splitTrail } from "../data/location-history";
 
 export const ICON_SPRITE_SIZE = 15;
+
+// Heatmap ramp, least to most time spent: one warm hue getting darker and
+// more saturated, so it reads against the map's greens and blues.
+export const HEATMAP_COLORS = ["#fde9a6", "#fcd277", "#f9b34c", "#f28c2c", "#e2601f", "#c23b17", "#9c2412"];
+
+function formatHistoryTime(t) {
+  const date = new Date(t);
+  const minutesAgo = Math.round((Date.now() - t) / 60000);
+  let ago;
+  if (minutesAgo < 60) ago = `${minutesAgo} min ago`;
+  else if (minutesAgo < 48 * 60) ago = `${Math.round(minutesAgo / 60)} h ago`;
+  else ago = `${Math.round(minutesAgo / 1440)} days ago`;
+  return `${date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} (${ago})`;
+}
 
 export class CanvasMap extends BaseElement {
   html() {
@@ -475,6 +490,7 @@ export class CanvasMap extends BaseElement {
       this.drawLocations();
       this.drawMapAreaLabels(!isPanningABigDistance);
       this.drawMapLinks();
+      this.drawLocationHistory();
 
       this.drawTileMarkers(this.playerMarkers.values(), {
         fillColor: "#348feb",
@@ -500,6 +516,223 @@ export class CanvasMap extends BaseElement {
     }
 
     this.frameRequestId = window.requestAnimationFrame(this.update);
+  }
+
+  /**
+   * Show a member's location history on the map, or clear it with null.
+   * @param {{mode: "trail"|"heatmap", from: number, to: number,
+   *          series: Array<{name: string, color: string, points: Array<{t, x, y, plane}>}>}|null} overlay
+   *   points are raw game tiles, already clipped to [from, to].
+   */
+  setLocationHistory(overlay) {
+    this.locationHistory = overlay;
+    this.heatmapCache = new Map();
+    this.trailCache = null;
+    this.hideLocationHistoryTooltip();
+    this.requestUpdate();
+  }
+
+  // Raw game tile (as stored by the server) to the canvas position of its
+  // top-left corner. Live markers add 1 to y before drawing, so do the same.
+  rawTileToCanvas(x, y) {
+    return this.gamePositionToCanvas(x, y + 1);
+  }
+
+  centerOnGamePosition(x, y, plane) {
+    this.stopFollowingPlayer();
+    this.showPlane(plane + 1);
+    const [cameraX, cameraY] = this.gamePositionToCameraCenter(x, y + 1);
+    this.camera.x.goTo(cameraX, 300);
+    this.camera.y.goTo(cameraY, 300);
+    this.cursor.dx = 0;
+    this.cursor.dy = 0;
+    this.requestUpdate();
+  }
+
+  drawLocationHistory() {
+    if (!this.locationHistory) return;
+    if (this.locationHistory.mode === "heatmap") {
+      this.drawLocationHeatmap();
+    } else {
+      this.drawLocationTrails();
+    }
+  }
+
+  buildTrailCache() {
+    const { series, from, to } = this.locationHistory;
+    const half = this.pixelsPerGameTile / 2;
+    const span = Math.max(1, to - from);
+    const chunks = [];
+    const dots = [];
+    const starts = [];
+    for (const member of series) {
+      for (const segment of splitTrail(member.points)) {
+        const points = segment.points;
+        if (points.length === 1) {
+          const [x, y] = this.rawTileToCanvas(points[0].x, points[0].y);
+          dots.push({ plane: segment.plane, color: member.color, x: x + half, y: y + half, t: points[0].t });
+          continue;
+        }
+        // Chunks of a few points so older parts of the trail can be drawn fainter.
+        const chunkSize = 16;
+        for (let i = 0; i < points.length - 1; i += chunkSize) {
+          const path = new Path2D();
+          const end = Math.min(points.length - 1, i + chunkSize);
+          for (let j = i; j <= end; ++j) {
+            const [x, y] = this.rawTileToCanvas(points[j].x, points[j].y);
+            if (j === i) path.moveTo(x + half, y + half);
+            else path.lineTo(x + half, y + half);
+          }
+          const age = (points[Math.floor((i + end) / 2)].t - from) / span;
+          chunks.push({ plane: segment.plane, color: member.color, path, alpha: 0.35 + 0.65 * age });
+        }
+      }
+      const first = member.points[0];
+      if (first) {
+        const [x, y] = this.rawTileToCanvas(first.x, first.y);
+        starts.push({ plane: first.plane, color: member.color, x: x + half, y: y + half });
+      }
+    }
+    this.trailCache = { chunks, dots, starts };
+  }
+
+  drawLocationTrails() {
+    if (!this.trailCache) this.buildTrailCache();
+    const { chunks, dots, starts } = this.trailCache;
+    const zoom = this.camera.zoom.current;
+    const currentPlane = this.plane - 1;
+    const planeAlpha = (plane) => (plane === currentPlane ? 1 : 0.2);
+
+    this.ctx.save();
+    this.ctx.lineJoin = "round";
+    this.ctx.lineCap = "round";
+    // A dark casing under each line keeps it readable on any part of the map.
+    for (const pass of ["casing", "line"]) {
+      this.ctx.lineWidth = (pass === "casing" ? 5 : 3) / zoom;
+      for (const chunk of chunks) {
+        this.ctx.globalAlpha = chunk.alpha * planeAlpha(chunk.plane);
+        this.ctx.strokeStyle = pass === "casing" ? "rgba(0, 0, 0, 0.7)" : chunk.color;
+        this.ctx.stroke(chunk.path);
+      }
+    }
+
+    const dotRadius = Math.max(3 / zoom, this.pixelsPerGameTile / 2);
+    for (const dot of dots) {
+      this.ctx.globalAlpha = planeAlpha(dot.plane);
+      this.ctx.beginPath();
+      this.ctx.arc(dot.x, dot.y, dotRadius, 0, Math.PI * 2);
+      this.ctx.fillStyle = dot.color;
+      this.ctx.fill();
+      this.ctx.lineWidth = 1.5 / zoom;
+      this.ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
+      this.ctx.stroke();
+    }
+
+    // Hollow ring where each member was when the time range starts.
+    for (const start of starts) {
+      this.ctx.globalAlpha = planeAlpha(start.plane);
+      this.ctx.beginPath();
+      this.ctx.arc(start.x, start.y, Math.max(6 / zoom, this.pixelsPerGameTile), 0, Math.PI * 2);
+      this.ctx.lineWidth = 4 / zoom;
+      this.ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
+      this.ctx.stroke();
+      this.ctx.lineWidth = 2 / zoom;
+      this.ctx.strokeStyle = start.color;
+      this.ctx.stroke();
+    }
+    this.ctx.restore();
+  }
+
+  // Cell edge in tiles, so a cell is never smaller than about 3 screen pixels.
+  heatmapCellSize() {
+    const pixelsPerTile = this.pixelsPerGameTile * this.camera.zoom.current;
+    if (pixelsPerTile >= 6) return 1;
+    if (pixelsPerTile >= 3) return 2;
+    return 4;
+  }
+
+  getHeatmap(plane, cellSize) {
+    const key = `${plane}:${cellSize}`;
+    if (!this.heatmapCache.has(key)) {
+      const { series, to } = this.locationHistory;
+      const heatmap = buildHeatmap(series, plane, cellSize, to);
+      heatmap.index = new Map(heatmap.cells.map((cell) => [`${cell.x},${cell.y}`, cell]));
+      this.heatmapCache.set(key, heatmap);
+    }
+    return this.heatmapCache.get(key);
+  }
+
+  drawLocationHeatmap() {
+    const cellSize = this.heatmapCellSize();
+    const { cells, max } = this.getHeatmap(this.plane - 1, cellSize);
+    if (cells.length === 0 || max <= 0) return;
+
+    // Log scale: a minute somewhere should still show next to hours at the bank.
+    const levels = HEATMAP_COLORS.length;
+    const scale = Math.log1p(max / 60000);
+    const byLevel = HEATMAP_COLORS.map(() => []);
+    for (const cell of cells) {
+      const f = scale > 0 ? Math.log1p(cell.ms / 60000) / scale : 1;
+      byLevel[Math.min(levels - 1, Math.floor(f * levels))].push(cell);
+    }
+
+    const size = cellSize * this.pixelsPerGameTile;
+    this.ctx.save();
+    this.ctx.globalAlpha = 0.8;
+    for (let level = 0; level < levels; ++level) {
+      if (byLevel[level].length === 0) continue;
+      this.ctx.beginPath();
+      for (const cell of byLevel[level]) {
+        const [x, y] = this.rawTileToCanvas(cell.x, cell.y + cellSize - 1);
+        this.ctx.rect(x, y, size, size);
+      }
+      this.ctx.fillStyle = HEATMAP_COLORS[level];
+      this.ctx.fill();
+    }
+    this.ctx.restore();
+  }
+
+  updateLocationHistoryTooltip(event) {
+    if (!this.locationHistory || this.camera.isDragging) {
+      this.hideLocationHistoryTooltip();
+      return;
+    }
+    const plane = this.plane - 1;
+    const worldX = this.cursor.worldX;
+    const worldY = this.cursor.worldY;
+    let text = null;
+
+    if (this.locationHistory.mode === "heatmap") {
+      const cellSize = this.heatmapCellSize();
+      const { index } = this.getHeatmap(plane, cellSize);
+      const key = `${Math.floor(worldX / cellSize) * cellSize},${Math.floor(worldY / cellSize) * cellSize}`;
+      const cell = index.get(key);
+      if (cell) {
+        const names = Object.keys(cell.members);
+        const lines = names.length > 1 ? names.map((n) => `${n}: ${formatDuration(cell.members[n])}`) : [names[0]];
+        text = `${formatDuration(cell.ms)} here<br />${lines.join("<br />")}`;
+      }
+    } else {
+      const radius = Math.max(1.5, 10 / (this.pixelsPerGameTile * this.camera.zoom.current));
+      const hit = nearestPoint(this.locationHistory.series, plane, worldX, worldY, radius);
+      if (hit) {
+        text = `${hit.name}<br />${formatHistoryTime(hit.point.t)}`;
+      }
+    }
+
+    if (text) {
+      this.locationHistoryTooltipShown = true;
+      tooltipManager.showTooltip(text, event);
+    } else {
+      this.hideLocationHistoryTooltip();
+    }
+  }
+
+  hideLocationHistoryTooltip() {
+    if (this.locationHistoryTooltipShown) {
+      this.locationHistoryTooltipShown = false;
+      tooltipManager.hideTooltip();
+    }
   }
 
   addInteractingMarker(x, y, label) {
@@ -797,6 +1030,7 @@ export class CanvasMap extends BaseElement {
   }
 
   onMouseLeave() {
+    this.hideLocationHistoryTooltip();
     this.pendingMapLink = null;
     this.pointerDragged = false;
     this.hoveredMapLink = null;
@@ -935,6 +1169,7 @@ export class CanvasMap extends BaseElement {
       this.hideMapLinkTooltip();
     }
     this.style.cursor = "";
+    this.updateLocationHistoryTooltip(event);
   }
 
   onTouchMove(event) {

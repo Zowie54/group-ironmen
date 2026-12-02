@@ -251,6 +251,127 @@ class ExampleData {
     return result;
   }
 
+  // Fake location history for the demo group: a few play sessions a day over
+  // the last 30 days, skilling at a spot, walking between nearby places and
+  // teleporting to far ones. Seeded by member name so the demo looks the same
+  // on every load. Sampled like the server: every 10s for the last 3 days,
+  // then one point a minute.
+  getLocationHistory(member, from, to) {
+    if (!this.locationHistoryCache) this.locationHistoryCache = new Map();
+    const names = Object.keys(this.members || {}).filter((name) => name !== "@SHARED");
+    const result = [];
+    for (const name of names) {
+      if (member && member !== name) continue;
+      if (!this.locationHistoryCache.has(name)) {
+        this.locationHistoryCache.set(name, ExampleData.generateLocationHistory(name, Date.now()));
+      }
+      const points = this.locationHistoryCache.get(name);
+      const history = [];
+      let before;
+      for (const point of points) {
+        if (point[0] * 1000 <= from) before = point;
+        else if (point[0] * 1000 <= to) history.push(point);
+      }
+      if (before) history.unshift(before);
+      if (history.length) result.push({ name, history });
+    }
+    return result;
+  }
+
+  static generateLocationHistory(name, now) {
+    let seed = 0;
+    for (const c of name) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+    const random = () => {
+      // mulberry32
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = (list) => list[Math.floor(random() * list.length)];
+
+    // [x, y, plane] of real places, with how far a member wanders while there.
+    const places = [
+      { at: [3222, 3218, 0], radius: 6 }, // Lumbridge castle courtyard
+      { at: [3208, 3220, 2], radius: 3 }, // Lumbridge castle bank, top floor
+      { at: [3185, 3436, 0], radius: 3 }, // Varrock west bank
+      { at: [3164, 3487, 0], radius: 8 }, // Grand Exchange
+      { at: [3013, 3355, 0], radius: 3 }, // Falador east bank
+      { at: [3087, 3233, 0], radius: 5 }, // Draynor willows
+      { at: [3094, 3491, 0], radius: 4 }, // Edgeville bank
+      { at: [3293, 3174, 0], radius: 6 }, // Al Kharid
+      { at: [3286, 3365, 0], radius: 4 }, // Varrock east mine
+      { at: [3041, 3236, 0], radius: 5 }, // Port Sarim
+      { at: [3109, 3162, 1], radius: 3 }, // Wizards' Tower, first floor
+      { at: [3253, 3266, 0], radius: 7 }, // Lumbridge cows
+    ];
+    // Each member has a few favorite spots they go back to.
+    const favorites = [pick(places), pick(places), pick(places), pick(places)];
+
+    const day = 24 * 3600 * 1000;
+    const points = [];
+    let last = null;
+    const push = (t, x, y, plane) => {
+      const point = [Math.floor(t / 1000), Math.round(x), Math.round(y), plane];
+      if (last && last[1] === point[1] && last[2] === point[2] && last[3] === point[3]) return;
+      if (last && point[0] <= last[0]) return;
+      points.push(point);
+      last = point;
+    };
+    const stepFor = (t) => (now - t < 3 * day ? 10 * 1000 : 60 * 1000);
+
+    for (let dayStart = now - 30 * day; dayStart < now; dayStart += day) {
+      const sessions = 1 + Math.floor(random() * 3);
+      const starts = Array.from({ length: sessions }, () => dayStart + random() * day).sort((a, b) => a - b);
+      for (let t of starts) {
+        if (last && t <= last[0] * 1000) continue;
+        const end = Math.min(now - 60 * 1000, t + (40 + random() * 110) * 60 * 1000);
+        let place = random() < 0.8 ? pick(favorites) : pick(places);
+        let [x, y, plane] = place.at;
+        while (t < end) {
+          // Skill or bank around the spot for a while.
+          const stayUntil = Math.min(end, t + (5 + random() * 25) * 60 * 1000);
+          while (t < stayUntil) {
+            // Shuffle a tile or two at a time, staying near the spot.
+            x = Math.max(
+              place.at[0] - place.radius,
+              Math.min(place.at[0] + place.radius, x + Math.round(random() * 4 - 2))
+            );
+            y = Math.max(
+              place.at[1] - place.radius,
+              Math.min(place.at[1] + place.radius, y + Math.round(random() * 4 - 2))
+            );
+            push(t, x, y, plane);
+            t += stepFor(t) * (1 + Math.floor(random() * 6));
+          }
+          if (t >= end) break;
+
+          // Then go somewhere else: walk if it's close, otherwise teleport.
+          const next = random() < 0.7 ? pick(favorites) : pick(places);
+          const [nx, ny, nplane] = next.at;
+          const distance = Math.max(Math.abs(nx - x), Math.abs(ny - y));
+          if (nplane === plane && distance < 250) {
+            const steps = Math.ceil(distance / 3 / (stepFor(t) / 1000));
+            const wobble = (random() * 2 - 1) * Math.min(40, distance / 4);
+            for (let i = 1; i <= steps && t < end; ++i) {
+              t += stepFor(t);
+              const f = i / steps;
+              const bend = Math.sin(f * Math.PI) * wobble;
+              push(t, x + (nx - x) * f + bend, y + (ny - y) * f - bend / 2, plane);
+            }
+          } else {
+            t += stepFor(t);
+            push(t, nx, ny, nplane);
+          }
+          place = next;
+          [x, y, plane] = next.at;
+        }
+      }
+    }
+    return points;
+  }
+
   getCollectionLog() {
     return {};
   }
