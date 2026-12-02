@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildValueSeries,
   pairsToMap,
-  valueAddedPerBucket,
+  cumulativeAddedSeries,
   valueSummary,
   formatGp,
   FIXED_ITEM_VALUES,
@@ -81,19 +81,33 @@ describe("buildValueSeries", () => {
   });
 });
 
-describe("valueAddedPerBucket", () => {
-  it("is the change across each bucket, counted from the first known value", () => {
-    const points = [
-      { time: T0 + 1.5 * H, value: 100 },
-      { time: T0 + 2.5 * H, value: 400 },
-      { time: T0 + 3.5 * H, value: 250 },
+describe("cumulativeAddedSeries", () => {
+  it("starts every member at 0 and sums members for the total", () => {
+    const members = [
+      {
+        name: "alice",
+        points: [
+          { time: T0, value: 1000 },
+          { time: T0 + 2 * H, value: 1500 },
+        ],
+      },
+      {
+        name: "bob",
+        points: [
+          { time: T0 + H, value: 9000 },
+          { time: T0 + 3 * H, value: 8000 },
+        ],
+      },
     ];
-    const buckets = [T0, T0 + H, T0 + 2 * H, T0 + 3 * H];
-    expect(valueAddedPerBucket(points, buckets, T0 + 4 * H)).toEqual([null, 0, 300, -150]);
-  });
-
-  it("is all null for an empty series", () => {
-    expect(valueAddedPerBucket([], [T0, T0 + H], T0 + 2 * H)).toEqual([null, null]);
+    const { members: added, total } = cumulativeAddedSeries(members);
+    expect(added[0].points.map((p) => p.value)).toEqual([0, 500]);
+    expect(added[1].points.map((p) => p.value)).toEqual([0, -1000]);
+    expect(total).toEqual([
+      { time: T0, value: 0 },
+      { time: T0 + H, value: 0 },
+      { time: T0 + 2 * H, value: 500 },
+      { time: T0 + 3 * H, value: -500 },
+    ]);
   });
 });
 

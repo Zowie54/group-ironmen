@@ -88,5 +88,6 @@ The site prices this in `site/src/data/value-history.js`:
 * Potion storage isn't recorded, so it isn't counted.
 * Before a member's first snapshot their value is unknown, not 0, so starting
   to record doesn't show up as a huge gain.
-* Value added per bucket (hour for 24H, day for 7D/30D, month for 1Y) is the
-  value at the end of the bucket minus the value at its start.
+* Value added is cumulative: each line is the value minus the value at the
+  start of the period (or the member's first snapshot), so it starts at 0.
+  The group total adds up the members' lines.

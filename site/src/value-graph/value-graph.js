@@ -9,7 +9,7 @@ import {
   SHARED_MEMBER,
   buildValueSeries,
   formatGp,
-  valueAddedPerBucket,
+  cumulativeAddedSeries,
   valueAt,
   valueSummary,
 } from "../data/value-history";
@@ -18,7 +18,6 @@ const SHARED_COLOR = "hsl(30, 35%, 55%)";
 const SHARED_LABEL = "Group storage";
 const TOTAL_LABEL = "Group total";
 const PERIOD_LABELS = { Day: "24h", Week: "7d", Month: "30d", Year: "1y" };
-const BUCKET_LABELS = { Day: "hour", Week: "day", Month: "day", Year: "month" };
 const PRICE_LABELS = { ge: "GE", ha: "HA" };
 
 function hslToHsla(color, alpha) {
@@ -110,7 +109,15 @@ export class ValueGraph extends BaseElement {
     this.updateMessage(members);
 
     if (this.view === "value-added") {
-      this.createValueAdded(now);
+      // Cumulative: each line starts at 0 and shows how much value was added
+      // since the start of the period.
+      const added = cumulativeAddedSeries(members);
+      this.series = [
+        { name: TOTAL_LABEL, isTotal: true, points: added.total },
+        ...added.members.map((m) => ({ name: m.name, points: m.points })),
+      ];
+      this.createValueChart(start, now);
+      this.createValueAddedTable(start, now);
     } else {
       this.createValueChart(start, now);
       this.createValueTable();
@@ -221,8 +228,11 @@ export class ValueGraph extends BaseElement {
             type: "linear",
             // Wealth changes are small next to the total, so let the axis
             // fit the data. Click a legend entry to hide a series.
-            beginAtZero: false,
-            title: { display: true, text: `Value (${PRICE_LABELS[this.priceType]} gp)` },
+            beginAtZero: this.view === "value-added",
+            title: {
+              display: true,
+              text: `${this.view === "value-added" ? "Value added" : "Value"} (${PRICE_LABELS[this.priceType]} gp)`,
+            },
             ticks: { callback: formatGp },
             grid: { borderDash: [4, 4] },
           },
@@ -261,106 +271,19 @@ export class ValueGraph extends BaseElement {
 </table>`;
   }
 
-  createValueAdded(now) {
-    const dates = SkillGraph.datesForPeriod(this.period);
-    const bucketStarts = dates.map((d) => d.getTime());
-    const labels = SkillGraph.prototype.labelsForPeriod(this.period, dates);
-
-    const memberSeries = this.series.filter((s) => !s.isTotal);
-    const perMember = memberSeries.map((s) => ({
-      series: s,
-      added: valueAddedPerBucket(s.points, bucketStarts, now),
-    }));
-    // The group total is the sum of each member's change, so a member whose
-    // history starts partway through doesn't show up as a jump.
-    const totalAdded = bucketStarts.map((_, i) => {
-      const known = perMember.map((m) => m.added[i]).filter((v) => v !== null);
-      return known.length ? known.reduce((a, b) => a + b, 0) : null;
-    });
-
-    this.applyChartDefaults();
-    const totalStyle = this.datasetStyle({ isTotal: true });
-    const datasets = [
-      {
-        type: "line",
-        label: TOTAL_LABEL,
-        data: totalAdded,
-        stack: "total",
-        order: 0,
-        tension: 0,
-        pointRadius: 2,
-        pointHoverRadius: 5,
-        spanGaps: true,
-        ...totalStyle,
-      },
-      ...perMember.map(({ series, added }) => {
-        const style = this.datasetStyle(series);
-        return {
-          type: "bar",
-          label: displayName(series.name),
-          data: added,
-          stack: "members",
-          order: 1,
-          borderColor: style.borderColor,
-          backgroundColor: style.backgroundColor,
-          borderWidth: 1,
-        };
-      }),
-    ];
-
-    this.chart = new Chart(this.ctx, {
-      type: "bar",
-      data: { labels, datasets },
-      options: {
-        maintainAspectRatio: false,
-        animation: false,
-        interaction: { intersect: false, mode: "index" },
-        plugins: {
-          title: this.titlePlugin(),
-          tooltip: {
-            filter: (item) => item.parsed.y !== null && item.parsed.y !== undefined,
-            callbacks: {
-              label: (item) => {
-                const v = Math.round(item.parsed.y);
-                return `${item.dataset.label}: ${v > 0 ? "+" : ""}${v.toLocaleString()} gp`;
-              },
-            },
-          },
-        },
-        scales: {
-          x: { stacked: true, grid: { drawTicks: false, borderDash: [4, 4] } },
-          y: {
-            stacked: true,
-            title: {
-              display: true,
-              text: `Value added per ${BUCKET_LABELS[this.period]} (${PRICE_LABELS[this.priceType]} gp)`,
-            },
-            ticks: { callback: formatGp },
-            grid: { borderDash: [4, 4] },
-          },
-        },
-      },
-    });
-
-    this.createValueAddedTable([{ series: this.series[0], added: totalAdded }, ...perMember], labels);
-  }
-
-  createValueAddedTable(rowsData, labels) {
-    const bucket = BUCKET_LABELS[this.period];
-    const rows = rowsData.map(({ series, added }) => {
-      const known = added.map((v, i) => ({ v, label: labels[i] })).filter((x) => x.v !== null);
-      const sum = known.reduce((a, x) => a + x.v, 0);
-      const avg = known.length ? sum / known.length : null;
-      const best = known.reduce((b, x) => (b === null || x.v > b.v ? x : b), null);
-      const worst = known.reduce((w, x) => (w === null || x.v < w.v ? x : w), null);
-      const { borderColor } = this.datasetStyle(series);
+  createValueAddedTable(start, now) {
+    const days = (now - start) / (24 * 3600 * 1000);
+    const perHour = this.period === "Day";
+    const unit = perHour ? "hour" : "day";
+    const units = perHour ? days * 24 : days;
+    const rows = this.series.map((s) => {
+      const added = s.points.length ? s.points[s.points.length - 1].value : null;
+      const { borderColor } = this.datasetStyle(s);
       return `
-<tr class="${series.isTotal ? "value-graph__total-row" : ""}">
-  <td><span class="value-graph__dot" style="background: ${borderColor}"></span>${displayName(series.name)}</td>
-  <td class="number">${known.length ? signedGp(sum) : "—"}</td>
-  <td class="number">${signedGp(avg)}</td>
-  <td class="number">${best ? `${signedGp(best.v)} <small>(${best.label})</small>` : "—"}</td>
-  <td class="number">${worst ? `${signedGp(worst.v)} <small>(${worst.label})</small>` : "—"}</td>
+<tr class="${s.isTotal ? "value-graph__total-row" : ""}">
+  <td><span class="value-graph__dot" style="background: ${borderColor}"></span>${displayName(s.name)}</td>
+  <td class="number">${signedGp(added)}</td>
+  <td class="number">${added === null ? "\u2014" : signedGp(added / units)}</td>
 </tr>`;
     });
     const [totalRow, ...memberRows] = rows;
@@ -370,9 +293,7 @@ export class ValueGraph extends BaseElement {
     <tr>
       <th>Owner</th>
       <th class="number">Added (${PERIOD_LABELS[this.period]})</th>
-      <th class="number">Avg per ${bucket}</th>
-      <th class="number">Best ${bucket}</th>
-      <th class="number">Worst ${bucket}</th>
+      <th class="number">Avg per ${unit}</th>
     </tr>
   </thead>
   <tbody>

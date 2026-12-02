@@ -132,27 +132,27 @@ export function buildValueSeries(itemsHistory, priceOf, currentHoldings, now) {
 }
 
 /**
- * Value added in each bucket: the value at the end of the bucket minus the
- * value at its start. If a series only becomes known partway through a
- * bucket, the change is counted from its first known value. Buckets entirely
- * before the series is known are null.
+ * Cumulative value added: each member's value minus their first known value,
+ * so every line starts at 0. The group total is the sum of the members' added
+ * value, so a member whose history starts partway through the period doesn't
+ * show up as a jump.
  *
- * @param {Array<{time: number, value: number}>} points
- * @param {number[]} bucketStarts Bucket start times in ms, ascending.
- * @param {number} end End of the last bucket in ms (usually now).
- * @returns {Array<number|null>}
+ * @param {Array<{name: string, points: Array<{time: number, value: number}>}>} members
+ * @returns {{members: Array<{name: string, points: Array<{time: number, value: number}>}>,
+ *            total: Array<{time: number, value: number}>}}
  */
-export function valueAddedPerBucket(points, bucketStarts, end) {
-  if (points.length === 0) return bucketStarts.map(() => null);
-  const firstTime = points[0].time;
-  return bucketStarts.map((bucketStart, i) => {
-    const bucketEnd = i + 1 < bucketStarts.length ? bucketStarts[i + 1] : end;
-    if (bucketEnd < firstTime) return null;
-    const from = valueAt(points, Math.max(bucketStart, firstTime));
-    const to = valueAt(points, bucketEnd);
-    if (from === undefined || to === undefined) return null;
-    return to - from;
+export function cumulativeAddedSeries(members) {
+  const added = members.map((m) => {
+    const base = m.points.length ? m.points[0].value : 0;
+    return { name: m.name, points: m.points.map((p) => ({ time: p.time, value: p.value - base })) };
   });
+  const times = [...new Set(added.flatMap((m) => m.points.map((p) => p.time)))].sort((a, b) => a - b);
+  const total = times.map((time) => {
+    let value = 0;
+    for (const member of added) value += valueAt(member.points, time) || 0;
+    return { time, value };
+  });
+  return { members: added, total };
 }
 
 /** First and last value of a series, the change between them. */
