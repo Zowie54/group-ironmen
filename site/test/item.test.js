@@ -79,13 +79,7 @@ describe("item", () => {
   it("loads item metadata and publishes load event", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       json: async () => ({
-        4151: {
-          name: "Abyssal whip",
-          stacks: [
-            [1, 4151],
-            [10, 4152],
-          ],
-        },
+        4151: { name: "Abyssal whip", stacks: [[1, 4151], [10, 4152]] },
       }),
     });
 
@@ -115,7 +109,10 @@ describe("item", () => {
       2: { id: 2, name: "B" },
     };
 
-    vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValueOnce(0.5);
+    vi.spyOn(Math, "random")
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.5);
 
     expect(Item.randomItem(50)).toEqual([1, 50]);
     expect(Item.randomItem()).toEqual([1, 50001]);

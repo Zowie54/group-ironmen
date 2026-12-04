@@ -100,12 +100,7 @@ describe("member-data", () => {
     Item.itemDetails[244] = { id: 244, name: "Attack potion(1)" };
     const member = new MemberData("Alice");
 
-    const updated = member.update({
-      potion_storage: [
-        { id: 244, quantity: 6 },
-        { id: 244, quantity: 2 },
-      ],
-    });
+    const updated = member.update({ potion_storage: [{ id: 244, quantity: 6 }, { id: 244, quantity: 2 }] });
 
     expect(updated.has("potion_storage")).toBe(true);
     expect(member.itemQuantities.potionStorage.get(244)).toBe(8);

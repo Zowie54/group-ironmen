@@ -749,7 +749,7 @@ describe("CanvasMap.getLinkAtClient", () => {
     const map = createMapWithLinks({ plane: 1 });
     map.camera.zoom.current = 1;
     const [linkX, linkY] = map.mapLinkScreenCenter(100, 201);
-    const halfSize = ((ICON_SPRITE_SIZE / 1) * 1) / 2;
+    const halfSize = (ICON_SPRITE_SIZE / 1) * 1 / 2;
     const link = map.getLinkAtClient(linkX + halfSize - 1, linkY + halfSize - 1);
     expect(link).not.toBeNull();
     const noLink = map.getLinkAtClient(linkX + halfSize + 1, linkY + halfSize + 1);
@@ -760,7 +760,7 @@ describe("CanvasMap.getLinkAtClient", () => {
     const map = createMapWithLinks({ plane: 1 });
     map.camera.zoom.current = 2;
     const [linkX, linkY] = map.mapLinkScreenCenter(100, 201);
-    const halfSize = ((ICON_SPRITE_SIZE / 2) * 2) / 2;
+    const halfSize = (ICON_SPRITE_SIZE / 2) * 2 / 2;
     const link = map.getLinkAtClient(linkX + halfSize - 0.5, linkY + halfSize - 0.5);
     expect(link).not.toBeNull();
     const noLink = map.getLinkAtClient(linkX + halfSize + 1, linkY + halfSize + 1);
@@ -771,7 +771,7 @@ describe("CanvasMap.getLinkAtClient", () => {
     const map = createMapWithLinks({ plane: 1 });
     map.camera.zoom.current = 5;
     const [linkX, linkY] = map.mapLinkScreenCenter(100, 201);
-    const halfSize = ((ICON_SPRITE_SIZE / 3) * 5) / 2;
+    const halfSize = (ICON_SPRITE_SIZE / 3) * 5 / 2;
     const link = map.getLinkAtClient(linkX + halfSize - 0.5, linkY + halfSize - 0.5);
     expect(link).not.toBeNull();
     const noLink = map.getLinkAtClient(linkX + halfSize + 1, linkY + halfSize + 1);
@@ -995,12 +995,7 @@ describe("CanvasMap map link touch interactions", () => {
     const [linkX, linkY] = map.mapLinkScreenCenter(100, 201);
     map.onTouchStart({ touches: [{ clientX: linkX, clientY: linkY }], preventDefault: () => {} });
     expect(map.pendingMapLink).not.toBeNull();
-    map.onTouchStart({
-      touches: [
-        { clientX: 0, clientY: 0 },
-        { clientX: 100, clientY: 100 },
-      ],
-    });
+    map.onTouchStart({ touches: [{ clientX: 0, clientY: 0 }, { clientX: 100, clientY: 100 }] });
     expect(map.pendingMapLink).toBeNull();
     expect(map.touch.startDistance).toBeGreaterThan(0);
   });
@@ -1332,7 +1327,9 @@ describe("CanvasMap.drawMapLinks with icon overrides", () => {
     map.drawMapLinks();
     const arcCalls = map.ctx.arc.mock.calls;
     const [linkCanvasX, linkCanvasY] = map.gamePositionToCanvas(100, 201);
-    const hasOverriddenArc = arcCalls.some(([x, y]) => x === linkCanvasX && y === linkCanvasY);
+    const hasOverriddenArc = arcCalls.some(
+      ([x, y]) => x === linkCanvasX && y === linkCanvasY
+    );
     expect(hasOverriddenArc).toBe(false);
   });
 
@@ -1341,7 +1338,9 @@ describe("CanvasMap.drawMapLinks with icon overrides", () => {
     map.drawMapLinks();
     const arcCalls = map.ctx.arc.mock.calls;
     const [canvasX, canvasY] = map.gamePositionToCanvas(102, 203);
-    const hasNormalArc = arcCalls.some(([x, y]) => x === canvasX && y === canvasY);
+    const hasNormalArc = arcCalls.some(
+      ([x, y]) => x === canvasX && y === canvasY
+    );
     expect(hasNormalArc).toBe(true);
   });
 
@@ -1439,7 +1438,9 @@ describe("CanvasMap.drawLocations with linked icon highlights", () => {
     map.drawLocations();
     const arcCalls = map.ctx.arc.mock.calls;
     const [canvasX, canvasY] = map.gamePositionToCanvas(500, 600);
-    const hasHighlight = arcCalls.some(([x, y]) => x === canvasX && y === canvasY);
+    const hasHighlight = arcCalls.some(
+      ([x, y]) => x === canvasX && y === canvasY
+    );
     expect(hasHighlight).toBe(false);
   });
 

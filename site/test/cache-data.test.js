@@ -5,7 +5,8 @@ import path from "path";
 const dataDir = path.resolve(__dirname, "../public/data");
 const iconsDir = path.resolve(__dirname, "../public/icons/items");
 
-const RAW_MASTER_BASE = "https://raw.githubusercontent.com/christoabrown/group-ironmen/master/site/public/data";
+const RAW_MASTER_BASE =
+  "https://raw.githubusercontent.com/christoabrown/group-ironmen/master/site/public/data";
 
 function loadJson(filename) {
   const raw = fs.readFileSync(path.join(dataDir, filename), "utf-8");
@@ -81,7 +82,14 @@ describe("cache data validation", () => {
   });
 
   describe("quest_data.json", () => {
-    const validDifficulties = ["Novice", "Intermediate", "Experienced", "Master", "Grandmaster", "Special"];
+    const validDifficulties = [
+      "Novice",
+      "Intermediate",
+      "Experienced",
+      "Master",
+      "Grandmaster",
+      "Special",
+    ];
 
     it("is valid JSON", () => {
       expect(questData).toBeDefined();
@@ -164,7 +172,10 @@ describe("cache data validation", () => {
     });
 
     it("total items > 1000", () => {
-      const total = collectionLog.reduce((sum, tab) => sum + tab.pages.reduce((s, p) => s + p.items.length, 0), 0);
+      const total = collectionLog.reduce(
+        (sum, tab) => sum + tab.pages.reduce((s, p) => s + p.items.length, 0),
+        0,
+      );
       expect(total).toBeGreaterThan(1000);
     });
   });
@@ -263,7 +274,9 @@ describe("cache data validation", () => {
     });
 
     it("icons exist for a sample of collection log items", () => {
-      const allItems = collectionLog.flatMap((t) => t.pages.flatMap((p) => p.items.map((i) => i.id)));
+      const allItems = collectionLog.flatMap((t) =>
+        t.pages.flatMap((p) => p.items.map((i) => i.id)),
+      );
       const sample = allItems.filter((_, i) => i % 50 === 0).slice(0, 50);
       for (const id of sample) {
         expect(fs.existsSync(path.join(iconsDir, `${id}.webp`))).toBe(true);
@@ -294,7 +307,8 @@ describe("cache data validation", () => {
       { file: "quest_data.json", countFn: (d) => Object.keys(d).length },
       {
         file: "collection_log_info.json",
-        countFn: (d) => d.reduce((s, t) => s + t.pages.reduce((ss, p) => ss + p.items.length, 0), 0),
+        countFn: (d) =>
+          d.reduce((s, t) => s + t.pages.reduce((ss, p) => ss + p.items.length, 0), 0),
       },
       {
         file: "collection_log_duplicates.json",

@@ -20,7 +20,9 @@ describe("group-data", () => {
     const result = GroupData.transformSkillsFromStorage(packedSkills);
 
     expect(result[skillNames[0]]).toBe(1);
-    expect(result[SkillName.Overall]).toBe(packedSkills.reduce((sum, xp) => sum + xp, 0));
+    expect(result[SkillName.Overall]).toBe(
+      packedSkills.reduce((sum, xp) => sum + xp, 0),
+    );
   });
 
   it("transforms packed stats and coordinates", () => {
@@ -56,13 +58,13 @@ describe("group-data", () => {
       4151: { id: 4151, name: "Abyssal whip", quantities: { Alice: 1 }, visible: false },
     };
 
-    data.applyTextFilter('rune|"dragon dagger"|4151');
+    data.applyTextFilter("rune|\"dragon dagger\"|4151");
 
     expect(data.groupItems[1].visible).toBe(true);
     expect(data.groupItems[2].visible).toBe(true);
     expect(data.groupItems[4151].visible).toBe(true);
 
-    data.applyTextFilter('"dragon dagger"');
+    data.applyTextFilter("\"dragon dagger\"");
 
     expect(data.groupItems[1].visible).toBe(false);
     expect(data.groupItems[2].visible).toBe(true);
@@ -136,7 +138,9 @@ describe("group-data", () => {
 
     it("applies text filters to the potion storage collection", () => {
       const data = new GroupData();
-      data.update([{ name: "Alice", potion_storage: [244, 4, 245, 2] }]);
+      data.update([
+        { name: "Alice", potion_storage: [244, 4, 245, 2] },
+      ]);
 
       data.applyTextFilter("attack");
       expect(data.potionStorageItems[244].visible).toBe(true);
