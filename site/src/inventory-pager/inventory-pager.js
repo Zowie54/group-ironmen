@@ -1,6 +1,7 @@
 import { BaseElement } from "../base-element/base-element";
 import { groupData } from "../data/group-data";
 import quickselect from "../quick-select";
+import { ITEM_CATEGORIES } from "../data/item-category";
 
 export class InventoryPager extends BaseElement {
   constructor() {
@@ -23,13 +24,18 @@ export class InventoryPager extends BaseElement {
     this.showIndividualPrices = this.showIndividualPricesInput.checked;
     this.playerFilter = document.querySelector(".items-page__player-filter");
     this.categoryFilter = document.querySelector(".items-page__category-filter");
-    this.categoryFilter.value = groupData.categoryFilter;
+    this.subcategoryFilter = document.querySelector(".items-page__subcategory-filter");
+    this.subcategoryContainer = document.querySelector(".items-page__subcategory-container");
+    const [category] = groupData.categoryFilter.split("/");
+    this.categoryFilter.value = category;
+    this.updateSubcategoryOptions(groupData.categoryFilter);
     this.eventListener(this.searchElement, "input", this.handleSearch.bind(this));
     this.eventListener(this.sortTarget, "change", this.handleSortChange.bind(this));
     this.eventListener(this, "click", this.handleClick.bind(this));
     this.eventListener(this.showIndividualPricesInput, "change", this.handleIndividualPricesChange.bind(this));
     this.eventListener(this.playerFilter, "change", this.handlePlayerFilterChange.bind(this));
     this.eventListener(this.categoryFilter, "change", this.handleCategoryFilterChange.bind(this));
+    this.eventListener(this.subcategoryFilter, "change", this.handleSubcategoryFilterChange.bind(this));
     this.subscribe("items-updated", this.handleUpdatedItems.bind(this));
 
     this.searchElement.searchInput.value = groupData.textFilter;
@@ -62,9 +68,38 @@ export class InventoryPager extends BaseElement {
   }
 
   handleCategoryFilterChange() {
-    groupData.applyCategoryFilter(this.categoryFilter.value);
+    const category = this.categoryFilter.value;
+    this.updateSubcategoryOptions(category);
+    this.applyCategoryFilter(category);
+  }
+
+  handleSubcategoryFilterChange() {
+    const subcategory = this.subcategoryFilter.value;
+    this.applyCategoryFilter(subcategory === "@ALL" ? this.categoryFilter.value : subcategory);
+  }
+
+  applyCategoryFilter(filter) {
+    groupData.applyCategoryFilter(filter);
     this.maybeRenderPage(this.currentPage, true);
     this.render();
+  }
+
+  // Fills the subcategory dropdown for the chosen category, or hides it when
+  // the category has none (All, Alchables).
+  updateSubcategoryOptions(filter) {
+    const [categoryKey] = filter.split("/");
+    const category = ITEM_CATEGORIES.find((c) => c.key === categoryKey);
+    this.subcategoryContainer.hidden = !category;
+    if (!category) {
+      this.subcategoryFilter.innerHTML = "";
+      return;
+    }
+
+    this.subcategoryFilter.innerHTML = [
+      `<option value="@ALL">All ${category.label}</option>`,
+      ...category.subs.map(({ key, label }) => `<option value="${key}">${label}</option>`),
+    ].join("");
+    this.subcategoryFilter.value = filter.includes("/") ? filter : "@ALL";
   }
 
   handleIndividualPricesChange() {

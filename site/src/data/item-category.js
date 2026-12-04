@@ -1,28 +1,122 @@
-// Sorts items into broad categories for the Items page filter. The rules
-// below run at build time (scripts/generate-item-categories.mjs) to make
-// public/data/item_categories.json, and the site only reads that file.
+// Sorts items into categories and subcategories for the Items page filter.
+// The rules below run at build time (scripts/generate-item-categories.mjs)
+// to make public/data/item_categories.json, and the site only reads that
+// file. An item's category key is "category/subcategory", e.g.
+// "herblore/herbs".
 //
-// Categories, checked in this order:
-//   gear      - anything a player can wear or wield
-//   raw       - resources as they come from gathering (ores, logs, raw
-//               fish, grimy herbs, uncut gems, hides, bones, seeds)
-//   partial   - resources part way through processing (bars, planks, clean
-//               herbs, unfinished potions, cut gems, unstrung bows, leather)
-//   processed - finished goods ready to use (potions, cooked food, runes,
-//               teleport tablets)
-//   other     - everything else (quest items, tools, misc)
+// Categories group items by what they are used for. Subcategories split them
+// by type, and where it matters by how far along processing they are.
 
 export const ITEM_CATEGORIES = [
-  { key: "gear", label: "Gear" },
-  { key: "raw", label: "Raw resources" },
-  { key: "partial", label: "Partly processed" },
-  { key: "processed", label: "Processed" },
-  { key: "other", label: "Other" },
-];
+  {
+    key: "gear",
+    label: "Gear",
+    subs: [
+      ["weapons", "Weapons"],
+      ["ammo", "Ammunition"],
+      ["head", "Head"],
+      ["body", "Body"],
+      ["legs", "Legs"],
+      ["shields", "Shields"],
+      ["hands", "Hands"],
+      ["feet", "Feet"],
+      ["capes", "Capes"],
+      ["necklaces", "Necklaces"],
+      ["rings", "Rings"],
+      ["other", "Other gear"],
+    ],
+  },
+  {
+    key: "herblore",
+    label: "Herblore",
+    subs: [
+      ["herbs", "Herbs (grimy, clean, unfinished)"],
+      ["secondaries", "Secondaries"],
+      ["potions", "Potions"],
+    ],
+  },
+  {
+    key: "smithing",
+    label: "Mining & Smithing",
+    subs: [
+      ["ores", "Ores & stone"],
+      ["bars", "Bars"],
+    ],
+  },
+  {
+    key: "wood",
+    label: "Wood & Fletching",
+    subs: [
+      ["logs", "Logs"],
+      ["planks", "Planks"],
+      ["fletching", "Fletching parts"],
+    ],
+  },
+  {
+    key: "crafting",
+    label: "Crafting",
+    subs: [
+      ["gems", "Gems (uncut, cut)"],
+      ["hides", "Hides & leather"],
+      ["materials", "Glass, clay & fibres"],
+      ["jewellery", "Jewellery parts"],
+      ["staves", "Orbs & battlestaves"],
+    ],
+  },
+  {
+    key: "cooking",
+    label: "Cooking & Fishing",
+    subs: [
+      ["raw", "Raw fish & meat"],
+      ["ingredients", "Ingredients"],
+      ["food", "Cooked food"],
+    ],
+  },
+  {
+    key: "farming",
+    label: "Farming",
+    subs: [
+      ["seeds", "Seeds"],
+      ["saplings", "Saplings"],
+      ["produce", "Produce"],
+    ],
+  },
+  {
+    key: "magic",
+    label: "Magic & Runecraft",
+    subs: [
+      ["essence", "Essence"],
+      ["runes", "Runes"],
+      ["teleports", "Teleport tablets"],
+    ],
+  },
+  {
+    key: "prayer",
+    label: "Prayer",
+    subs: [
+      ["bones", "Bones & ashes"],
+      ["ensouled", "Ensouled heads"],
+    ],
+  },
+  {
+    key: "other",
+    label: "Other",
+    subs: [
+      ["currency", "Currency"],
+      ["clues", "Clues & caskets"],
+      ["misc", "Miscellaneous"],
+    ],
+  },
+].map((category) => ({
+  ...category,
+  subs: category.subs.map(([key, label]) => ({ key: `${category.key}/${key}`, label })),
+}));
 
-// "Alchables" is not one of the categories above but a filter on top of
-// them, worked out on the page from live GE prices: an item is worth casting
-// High Level Alchemy on when
+export const DEFAULT_CATEGORY = "other/misc";
+
+// "Alchables" is not a category but a filter on top of them, worked out on
+// the page from live GE prices: an item is worth casting High Level Alchemy
+// on when
 //   - it is gear or other (resources and consumables are kept for skilling
 //     and combat, even on a maxed account),
 //   - it trades on the GE and sells there for less than it alchs for, and
@@ -33,96 +127,135 @@ export const ALCHABLES = { key: "alchables", label: "Alchables" };
 export const NATURE_RUNE_ID = 561;
 
 export function isAlchable({ category, highAlch, gePrice, natureRunePrice }) {
-  if (category !== "gear" && category !== "other") return false;
+  const top = (category || DEFAULT_CATEGORY).split("/")[0];
+  if (top !== "gear" && top !== "other") return false;
   if (!gePrice || !highAlch) return false;
   return highAlch > gePrice && highAlch > (natureRunePrice || 0);
 }
 
+const GEAR_SLOTS = {
+  weapon: "weapons",
+  "2h": "weapons",
+  ammo: "ammo",
+  head: "head",
+  body: "body",
+  legs: "legs",
+  shield: "shields",
+  hands: "hands",
+  feet: "feet",
+  cape: "capes",
+  neck: "necklaces",
+  ring: "rings",
+};
+
 // Items that count down in brackets like potions do, but aren't potions.
-const NOT_CONSUMABLE_DOSES =
-  /^(watering can|shayzien supply|memoriam crystal|twisted|onions|cabbages|potatoes|apples|oranges|bananas|strawberries|tomatoes|basket|sack)\b.*\(\d+\)$/;
+const NOT_POTIONS =
+  /^(watering can|shayzien supply|memoriam crystal|twisted|onions|cabbages|potatoes|apples|oranges|bananas|strawberries|tomatoes|basket|sack|sheep bones)\b.*\(\d+\)$/;
 
-// Raw means not processed in any way yet, and able to be processed further.
-// Things that are used up as they are (bones, ashes, bird nests, scales) are
-// not raw.
-const RAW_PATTERNS = [
-  /^raw /, // Raw shrimps, Raw beef
-  /^grimy /, // Grimy ranarr weed
-  /^uncut /, // Uncut diamond
-  /\bore$/, // Iron ore, Runite ore
-  /^(coal|clay|amethyst|sandstone \(\d+kg\)|granite \(\d+kg\))$/,
-  /^(rune|pure|daeyalt) essence$/,
-  /^dense essence block$/,
-  /\blogs$/, // Logs, Yew logs
-  /^(green|blue|red|black) dragonhide$/,
-  /^(cowhide|snake hide|snakeskin|yak-hide|hard leather hide)$/,
-  /\bfur$/, // Bear fur, Grey wolf fur
-  /\bseed$/, // Ranarr seed, Magic seed
-  /^(flax|wool|grain|egg|bucket of milk|seaweed|giant seaweed|bucket of sand|sand)$/,
-  // farm produce that cooking, brewing or crafting uses
-  /^(potato|onion|cabbage|tomato|sweetcorn|strawberry|watermelon|cooking apple|banana|pineapple|coconut|lime|lemon|orange|papaya fruit|grapes|redberries|cadava berries|dwellberries|jute fibre|barley|cotton boll)$/,
-  /^(asgarnian|yanillian|krandorian|wildblood|hammerstone) hops$/,
-  // herblore secondaries before grinding or mixing
-  /^(eye of newt|snape grass|limpwurt root|red spiders' eggs|white berries|wine of zamorak|potato cactus|jangerberries|cactus spine|unicorn horn|blue dragon scale|desert goat horn|kebbit teeth|chocolate bar|mort myre fungus|bird's nest)$/,
+const FARM_PRODUCE =
+  /^(potato|onion|cabbage|tomato|sweetcorn|strawberry|watermelon|cooking apple|banana|pineapple|coconut|lime|lemon|orange|papaya fruit|grapes|redberries|cadava berries|dwellberries|jangerberries|white berries|jute fibre|barley|cotton boll|potato cactus|snape grass|limpwurt root|(asgarnian|yanillian|krandorian|wildblood|hammerstone) hops)$/;
+
+// Checked in order; the first match wins. Each rule is [key, patterns].
+const RULES = [
+  // Herblore
+  ["herblore/herbs", [/^grimy /, /potion \(unf\)$/, /^weapon poison.*\(unf\)$/]],
+  [
+    "herblore/secondaries",
+    [
+      /^(eye of newt|red spiders' eggs|wine of zamorak|cactus spine|unicorn horn|blue dragon scale|desert goat horn|kebbit teeth|chocolate bar|mort myre fungus|crushed nest|zulrah's scales|amylase crystal|vial of water|vial|nail beast nails|lava scale|lava scale shard|toad's legs)$/,
+      /\bdust$/, // Unicorn horn dust, Dragon scale dust
+      /^(ground |crushed )/,
+    ],
+  ],
+  ["herblore/potions", [/\(\d\)$/, /\bmix\(\d\)$/]],
+
+  // Mining & Smithing
+  ["smithing/ores", [/\bore$/, /^(coal|amethyst|sandstone \(\d+kg\)|granite \(\d+kg\))$/]],
+  ["smithing/bars", [/\bbar$/]],
+
+  // Before fletching, which also matches "(u)"
+  ["crafting/jewellery", [/\b(amulet|necklace|bracelet|ring) \(u\)$/, /\bmould$/]],
+
+  // Wood & Fletching
+  ["wood/logs", [/\blogs$/]],
+  ["wood/planks", [/\bplank$/]],
+  [
+    "wood/fletching",
+    [
+      / \(u\)$/, // Yew longbow (u), Rune crossbow (u)
+      /\bbolts ?\(unf\)$/,
+      /\barrowtips?$/,
+      /\bbolt tips$/,
+      /\bdart tip$/,
+      /\bjavelin heads$/,
+      /^(arrow shaft|headless arrow|bow string|crossbow string|feather|ogre arrow shaft|flighted ogre arrow)$/,
+      /\b(stock|limbs)$/, // crossbow parts
+    ],
+  ],
+
+  // Crafting
+  ["crafting/gems", [/^uncut /]],
+  [
+    "crafting/hides",
+    [/\bdragonhide$/, /^(cowhide|snake hide|snakeskin|yak-hide|hard leather hide)$/, /\bfur$/, /\bleather$/],
+  ],
+  [
+    "crafting/materials",
+    [
+      /^(flax|wool|ball of wool|clay|soft clay|molten glass|bucket of sand|sand|seaweed|giant seaweed|soda ash)$/,
+      /^unfired /,
+    ],
+  ],
+  ["crafting/staves", [/^(air|water|earth|fire|unpowered) orb$/, /^battlestaff$/]],
+
+  // Farming (before cooking so produce isn't treated as an ingredient)
+  ["farming/seeds", [/\bseed$/]],
+  ["farming/saplings", [/\bsapling$/]],
+  ["farming/produce", [FARM_PRODUCE]],
+
+  // Cooking & Fishing
+  [
+    "cooking/ingredients",
+    [
+      /^raw .*(pie|gnomebowl|fishcake|cake|paste|crunchies|stuffed snake)$/, // assembled, not yet cooked
+      /^uncooked /,
+      /^incomplete (pizza|stew|curry)$/,
+      /^unfinished (cocktail|batta|bowl|crunchy|crunchies|gnomebowl)$/,
+      /^(egg|bucket of milk|grain|pot of flour|pastry dough|pizza base|bread dough|pie shell)$/,
+    ],
+  ],
+  ["cooking/raw", [/^raw /]],
+  ["cooking/food", [/\b(pie|pizza|cake|stew|curry|bread|wine|kebab)$/, /^(half an? |2\/3 )/]],
+
+  // Magic & Runecraft
+  ["magic/essence", [/^(rune|pure|daeyalt) essence$/, /^dense essence block$/]],
+  ["magic/runes", [/ rune$/]],
+  ["magic/teleports", [/\bteleport$/]],
+
+  // Prayer
+  ["prayer/bones", [/\bbones$/, /(^| )ashes$/]],
+  ["prayer/ensouled", [/^ensouled /]],
+
+  // Other
+  ["other/currency", [/^(coins|platinum token|tokkul|trading sticks|mark of grace|numulite|golden nugget|stardust)$/]],
+  ["other/clues", [/^clue scroll/, /^casket/, /^reward casket/, /^challenge scroll/, /^scroll box/]],
 ];
 
-// Look raw by name but have already been worked on.
-const WORKED_RAW_PATTERNS = [
-  /\bpyre logs$/, // logs treated with oil
-  /^sap-treated /,
-  /^trimmed fur$/,
-  /^raw .*(pie|gnomebowl|fishcake|cake|paste|crunchies|stuffed snake)$/, // assembled, not yet cooked
-];
-
-const PARTIAL_PATTERNS = [
-  /\bbar$/, // Iron bar, Runite bar
-  /\bplank$/, // Oak plank
-  /\(unf\)$/, // Ranarr potion (unf), Adamant bolts(unf)
-  / \(u\)$/, // Yew longbow (u)
-  /\bleather$/, // Green dragon leather
-  /\barrowtips?$/,
-  /\bbolt tips$/,
-  /\bdart tip$/,
-  /\bjavelin heads$/,
-  /^(arrow shaft|headless arrow|bow string|crossbow string|ball of wool|molten glass|soft clay|pastry dough|pizza base|bread dough|incomplete pizza|uncooked pizza|soda ash|unpowered orb|battlestaff)$/,
-  /^unfired /,
-  /\bsapling$/, // grown from a seed, then planted
-  /^crushed nest$/,
-  /^(air|water|earth|fire) orb$/,
-  /^uncooked /,
-  /^unfinished /,
-  /\bdust$/, // Unicorn horn dust, Dragon scale dust
-  /^(ground |crushed )/,
-];
-
-const PROCESSED_PATTERNS = [
-  /\(\d\)$/, // potions with doses: Prayer potion(4)
-  / rune$/, // Fire rune, Blood rune
-  /\bteleport$/, // Varrock teleport (tablet)
-  /\b(pie|pizza|cake|stew|curry|potato with \w+|bread|wine)$/,
-  /^(half an? |2\/3 )/, // part-eaten food
-  /\bmix\(\d\)$/,
-];
-
-// Gems are named "Sapphire" etc. once cut, and herbs "Ranarr weed" etc. once
-// cleaned. Food is "Shrimps" once cooked. The base name of the raw form
-// tells us these.
-export function categorizeItem(name, equipable, allNames) {
-  if (equipable) return "gear";
+// equipable: the player can wear it. slot: osrsreboxed equipment slot.
+export function categorizeItem({ name, equipable, slot }, allNames) {
+  if (equipable) return `gear/${GEAR_SLOTS[slot] || "other"}`;
 
   const lower = name.toLowerCase();
-  if (lower.startsWith("burnt ")) return "other";
-  if (NOT_CONSUMABLE_DOSES.test(lower)) return "other";
+  if (lower.startsWith("burnt ") || NOT_POTIONS.test(lower)) return DEFAULT_CATEGORY;
 
-  if (WORKED_RAW_PATTERNS.some((p) => p.test(lower))) return "partial";
-  if (RAW_PATTERNS.some((p) => p.test(lower))) return "raw";
-  if (PARTIAL_PATTERNS.some((p) => p.test(lower))) return "partial";
+  // Cut gems, clean herbs and cooked food are named after the raw form.
+  if (allNames.has(`uncut ${lower}`)) return "crafting/gems";
+  if (allNames.has(`grimy ${lower}`)) return "herblore/herbs";
+  if (allNames.has(`raw ${lower}`)) return "cooking/food";
 
-  if (allNames.has(`uncut ${lower}`)) return "partial"; // cut gems
-  if (allNames.has(`grimy ${lower}`)) return "partial"; // clean herbs
-  if (allNames.has(`raw ${lower}`)) return "processed"; // cooked food
+  for (const [key, patterns] of RULES) {
+    if (patterns.some((p) => p.test(lower))) return key;
+  }
 
-  if (PROCESSED_PATTERNS.some((p) => p.test(lower))) return "processed";
-
-  return "other";
+  return DEFAULT_CATEGORY;
 }

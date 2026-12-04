@@ -68,3 +68,7 @@
 .items-page__info-box input {
   margin: 0 0.5em 0 0;
 }
+
+.items-page__subcategory-container[hidden] {
+  display: none;
+}

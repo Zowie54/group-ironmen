@@ -1,7 +1,7 @@
 import { utility } from "../utility";
 import { pubsub } from "./pubsub";
 import { api } from "./api";
-import { isAlchable, NATURE_RUNE_ID } from "./item-category";
+import { DEFAULT_CATEGORY, isAlchable, NATURE_RUNE_ID } from "./item-category";
 
 export class Item {
   constructor(id, quantity) {
@@ -118,7 +118,8 @@ export class Item {
     }
   }
 
-  // data is { category: [item ids] }. Items not listed are "other".
+  // data is { "category/subcategory": [item ids] }. Items not listed are
+  // DEFAULT_CATEGORY.
   static setCategories(data) {
     Item.categories = {};
     for (const [category, ids] of Object.entries(data)) {
@@ -129,7 +130,7 @@ export class Item {
   }
 
   static category(itemId) {
-    return Item.categories?.[itemId] || "other";
+    return Item.categories?.[itemId] || DEFAULT_CATEGORY;
   }
 
   static isAlchable(itemId) {
