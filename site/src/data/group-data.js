@@ -4,6 +4,9 @@ import { Item } from "./item";
 import { SkillName } from "./skill";
 import { QuestState, Quest } from "./quest";
 import { utility } from "../utility";
+import { bestInSlot } from "./best-in-slot";
+import { BEST_IN_SLOT } from "./item-category";
+import { itemTags, TAG_FILTER_PREFIX } from "./item-tags";
 
 export class GroupData {
   constructor() {
@@ -118,6 +121,11 @@ export class GroupData {
     }
 
     if (anyItemUpdates) {
+      // Owning a better item can push another out of best in slot.
+      this.bestInSlotCache = null;
+      if (this.categoryFilter === BEST_IN_SLOT) {
+        this.applyVisibilityAllItems(this.textFilters, this.playerFilter);
+      }
       pubsub.publish("items-updated");
     }
 
@@ -166,8 +174,14 @@ export class GroupData {
 
   passesCategoryFilter(item, categoryFilter) {
     if (categoryFilter === "@ALL") return true;
-    if (categoryFilter === "alchables") return item.source !== "potion-storage" && Item.isAlchable(item.id);
-    return Item.category(item.id) === categoryFilter;
+    if (categoryFilter.startsWith(TAG_FILTER_PREFIX)) {
+      return itemTags.has(categoryFilter.slice(TAG_FILTER_PREFIX.length), item.id);
+    }
+    if (categoryFilter === BEST_IN_SLOT) return item.source !== "potion-storage" && this.bestInSlot().has(item.id);
+    // A filter is a whole category ("herblore") or one subcategory ("herblore/herbs").
+    return Item.categoriesOf(item.id).some(
+      (category) => category === categoryFilter || category.startsWith(`${categoryFilter}/`)
+    );
   }
 
   shouldItemBeVisible(item, textFilters, playerFilter) {
@@ -196,6 +210,20 @@ export class GroupData {
   applyPlayerFilter(playerFilter) {
     this.playerFilter = playerFilter;
     this.applyVisibilityAllItems(this.textFilters, playerFilter);
+  }
+
+  // Map of item id -> stats it is best in slot for, across the whole group
+  // (group storage included). Cached until the group's items change.
+  bestInSlot() {
+    if (!this.bestInSlotCache) {
+      const items = Object.values(this.groupItems).map((item) => ({
+        id: item.id,
+        quantity: item.quantity,
+        name: Item.itemDetails?.[item.id]?.name,
+      }));
+      this.bestInSlotCache = bestInSlot(items, Item.equipment || {});
+    }
+    return this.bestInSlotCache;
   }
 
   applyCategoryFilter(categoryFilter) {

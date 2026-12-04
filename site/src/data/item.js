@@ -1,7 +1,7 @@
 import { utility } from "../utility";
 import { pubsub } from "./pubsub";
 import { api } from "./api";
-import { isAlchable, NATURE_RUNE_ID } from "./item-category";
+import { DEFAULT_CATEGORY, isAlchable, NATURE_RUNE_ID } from "./item-category";
 
 export class Item {
   constructor(id, quantity) {
@@ -97,7 +97,7 @@ export class Item {
   }
 
   static async loadItems() {
-    const [response] = await Promise.all([fetch("/data/item_data.json"), Item.loadCategories()]);
+    const [response] = await Promise.all([fetch("/data/item_data.json"), Item.loadCategories(), Item.loadEquipment()]);
     Item.itemDetails = await response.json();
     for (const [itemId, itemDetails] of Object.entries(Item.itemDetails)) {
       const stacks = itemDetails.stacks;
@@ -106,6 +106,17 @@ export class Item {
     }
 
     pubsub.publish("item-data-loaded");
+  }
+
+  // { id: [slot, ...stats] }, see EQUIPMENT_STATS in best-in-slot.js.
+  static async loadEquipment() {
+    Item.equipment = {};
+    try {
+      const response = await fetch("/data/item_equipment.json");
+      Item.equipment = await response.json();
+    } catch (err) {
+      console.warn("Could not load item equipment stats", err);
+    }
   }
 
   static async loadCategories() {
@@ -118,18 +129,26 @@ export class Item {
     }
   }
 
-  // data is { category: [item ids] }. Items not listed are "other".
+  // data is { "category/subcategory": [item ids] }. An item can be listed
+  // under more than one key (clue uniques are also gear); the first is its
+  // main category. Items not listed are DEFAULT_CATEGORY.
   static setCategories(data) {
+    Item.categoryLists = data;
     Item.categories = {};
     for (const [category, ids] of Object.entries(data)) {
       for (const id of ids) {
-        Item.categories[id] = category;
+        if (!Item.categories[id]) Item.categories[id] = [];
+        Item.categories[id].push(category);
       }
     }
   }
 
   static category(itemId) {
-    return Item.categories?.[itemId] || "other";
+    return Item.categories?.[itemId]?.[0] || DEFAULT_CATEGORY;
+  }
+
+  static categoriesOf(itemId) {
+    return Item.categories?.[itemId] || [DEFAULT_CATEGORY];
   }
 
   static isAlchable(itemId) {

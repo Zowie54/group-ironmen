@@ -5,6 +5,7 @@ pub mod crypto;
 pub mod db;
 pub mod error;
 pub mod item_history;
+pub mod item_tags;
 pub mod location_history;
 pub mod models;
 pub mod unauthed;

@@ -2,6 +2,7 @@ use crate::auth_middleware::Authenticated;
 use crate::db;
 use crate::error::ApiError;
 use crate::item_history;
+use crate::item_tags::{self, ItemTag};
 use crate::location_history;
 use crate::models::{
     AmIInGroupRequest, GroupItemsHistory, GroupMember, GroupSkillData, MemberItemHistory,
@@ -11,7 +12,7 @@ use crate::validators::{valid_name, validate_member_prop_length, ArrayFormat};
 use actix_web::{delete, get, post, put, web, Error, HttpResponse};
 use chrono::{DateTime, Utc};
 use deadpool_postgres::{Client, Pool};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::sync::mpsc;
 
@@ -323,6 +324,54 @@ pub async fn get_items_history(
     let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
     let history = item_history::get_group_items_history(&client, auth.group_id, since).await?;
     Ok(web::Json(history))
+}
+
+#[derive(Serialize)]
+pub struct ItemTags {
+    pub tags: Vec<ItemTag>,
+}
+
+#[get("/item-tags")]
+pub async fn get_item_tags(
+    auth: Authenticated,
+    db_pool: web::Data<Pool>,
+) -> Result<web::Json<ItemTags>, Error> {
+    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
+    let tags = item_tags::get_item_tags(&client, auth.group_id).await?;
+    Ok(web::Json(ItemTags { tags }))
+}
+
+/// Creates a tag, or replaces the items of an existing one.
+#[put("/item-tags")]
+pub async fn set_item_tag(
+    auth: Authenticated,
+    db_pool: web::Data<Pool>,
+    body: web::Json<ItemTag>,
+) -> Result<web::Json<ItemTag>, Error> {
+    let tag = ItemTag {
+        name: item_tags::normalize_name(&body.name)?,
+        item_ids: item_tags::normalize_item_ids(&body.item_ids)?,
+    };
+    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
+    item_tags::set_item_tag(&client, auth.group_id, &tag).await?;
+    Ok(web::Json(tag))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeleteItemTag {
+    pub name: String,
+}
+
+#[delete("/item-tags")]
+pub async fn delete_item_tag(
+    auth: Authenticated,
+    db_pool: web::Data<Pool>,
+    body: web::Json<DeleteItemTag>,
+) -> Result<HttpResponse, Error> {
+    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
+    item_tags::delete_item_tag(&client, auth.group_id, &body.name).await?;
+    Ok(HttpResponse::Ok().finish())
 }
 
 #[get("/am-i-logged-in")]

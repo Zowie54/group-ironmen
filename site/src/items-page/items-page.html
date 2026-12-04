@@ -13,12 +13,17 @@
   </div>
   <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover">
     <select class="items-page__category-filter">
-      <option value="@ALL">All Categories</option>
-      ${categoryOptions}
-      <option disabled>──────────</option>
-      ${alchablesOption}
+      <option value="@ALL">All items</option>
     </select>
   </div>
+  <button class="men-button items-page__rename" type="button" hidden>Rename</button>
+  <form class="items-page__rename-form" hidden>
+    <input class="items-page__rename-input" type="text" maxlength="40" aria-label="New name" />
+    <button class="men-button" type="submit">Save</button>
+    <button class="men-button items-page__rename-cancel" type="button">Cancel</button>
+  </form>
+  <button class="men-button items-page__delete-tag" type="button" hidden>Delete tag</button>
+  <span class="items-page__filter-error" hidden></span>
   <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover">
     <select class="items-page__player-filter"></select>
   </div>
@@ -35,5 +40,17 @@
   <span class="men-control-container rsborder-tiny rsbackground rsbackground-hover">
     GE:&nbsp;<span class="items-page__total-ge-price">0</span><span>gp</span>
   </span>
+</div>
+<div class="items-page__tag-popover rsborder rsbackground" role="dialog" aria-label="Tags for item" hidden>
+  <div class="items-page__tag-popover-head">
+    <strong class="items-page__tag-popover-title"></strong>
+    <button class="men-button items-page__tag-popover-close" type="button" aria-label="Close">✕</button>
+  </div>
+  <div class="items-page__tag-popover-list"></div>
+  <form class="items-page__tag-popover-new">
+    <input class="items-page__tag-popover-input" type="text" maxlength="40" placeholder="Find or make a tag" aria-label="Find or make a tag" />
+    <button class="men-button" type="submit">Add</button>
+  </form>
+  <p class="items-page__tag-popover-status"></p>
 </div>
 <section class="items-page__list"></section>

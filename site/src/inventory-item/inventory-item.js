@@ -1,4 +1,6 @@
 import { BaseElement } from "../base-element/base-element";
+import { itemTags } from "../data/item-tags";
+import { splitTagName } from "../data/item-category";
 
 export class InventoryItem extends BaseElement {
   constructor() {
@@ -61,6 +63,14 @@ export class InventoryItem extends BaseElement {
       : `<men-link class="rstext" link-href="/group/item-history?id=${item.id}">${item.name}</men-link>`;
     const badge = this.isPotionStorage ? '<span class="inventory-item__badge">Potion storage</span>' : "";
     const quantityLabel = this.isPotionStorage ? "Doses" : "Quantity";
+    const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const tagsHtml = itemTags
+      .tagsFor(item.id)
+      // "Herblore: Herbs" shows as "Herbs", with the full name on hover.
+      .map(
+        (tag) => `<span class="inventory-item__tag" title="${escape(tag)}">${escape(splitTagName(tag).short)}</span>`
+      )
+      .join("");
 
     return `{{inventory-item.html}}`;
   }
