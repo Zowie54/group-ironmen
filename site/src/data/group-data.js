@@ -168,8 +168,9 @@ export class GroupData {
     if (categoryFilter === "@ALL") return true;
     if (categoryFilter === "alchables") return item.source !== "potion-storage" && Item.isAlchable(item.id);
     // A filter is a whole category ("herblore") or one subcategory ("herblore/herbs").
-    const category = Item.category(item.id);
-    return category === categoryFilter || category.startsWith(`${categoryFilter}/`);
+    return Item.categoriesOf(item.id).some(
+      (category) => category === categoryFilter || category.startsWith(`${categoryFilter}/`)
+    );
   }
 
   shouldItemBeVisible(item, textFilters, playerFilter) {

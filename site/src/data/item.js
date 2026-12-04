@@ -118,19 +118,25 @@ export class Item {
     }
   }
 
-  // data is { "category/subcategory": [item ids] }. Items not listed are
-  // DEFAULT_CATEGORY.
+  // data is { "category/subcategory": [item ids] }. An item can be listed
+  // under more than one key (clue uniques are also gear); the first is its
+  // main category. Items not listed are DEFAULT_CATEGORY.
   static setCategories(data) {
     Item.categories = {};
     for (const [category, ids] of Object.entries(data)) {
       for (const id of ids) {
-        Item.categories[id] = category;
+        if (!Item.categories[id]) Item.categories[id] = [];
+        Item.categories[id].push(category);
       }
     }
   }
 
   static category(itemId) {
-    return Item.categories?.[itemId] || DEFAULT_CATEGORY;
+    return Item.categories?.[itemId]?.[0] || DEFAULT_CATEGORY;
+  }
+
+  static categoriesOf(itemId) {
+    return Item.categories?.[itemId] || [DEFAULT_CATEGORY];
   }
 
   static isAlchable(itemId) {

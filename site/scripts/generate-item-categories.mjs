@@ -10,7 +10,7 @@
 // names that end like gear. The rest of the rules are in
 // src/data/item-category.js. Re-run after cache updates.
 import fs from "fs";
-import { categorizeItem, DEFAULT_CATEGORY } from "../src/data/item-category.js";
+import { categorizeItem, CLUE_UNIQUES, COLLECTION_LOG_CLUES_TAB, DEFAULT_CATEGORY } from "../src/data/item-category.js";
 
 const reboxedPath = process.argv[2];
 if (!reboxedPath) {
@@ -54,6 +54,16 @@ for (const [id, item] of Object.entries(itemData)) {
   if (category === DEFAULT_CATEGORY) continue;
   (result[category] ||= []).push(parseInt(id));
 }
+
+// Clue uniques come from the collection log's Clues tab, plus other ids with
+// the same name (variants). Written last so an item's own category comes
+// first and stays its main one.
+const collectionLog = JSON.parse(fs.readFileSync("public/data/collection_log_info.json", "utf8"));
+const clueTab = collectionLog.find((tab) => tab.tabId === COLLECTION_LOG_CLUES_TAB);
+const clueNames = new Set(clueTab.pages.flatMap((page) => page.items.map((item) => item.name.toLowerCase())));
+result[CLUE_UNIQUES] = Object.entries(itemData)
+  .filter(([, item]) => clueNames.has(item.name.toLowerCase()))
+  .map(([id]) => parseInt(id));
 
 fs.writeFileSync("public/data/item_categories.json", JSON.stringify(result));
 for (const [key, ids] of Object.entries(result).sort()) console.log(`${key}: ${ids.length}`);

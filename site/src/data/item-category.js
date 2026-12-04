@@ -104,6 +104,7 @@ export const ITEM_CATEGORIES = [
     subs: [
       ["currency", "Currency"],
       ["clues", "Clues & caskets"],
+      ["clue-uniques", "Clue uniques"],
       ["misc", "Miscellaneous"],
     ],
   },
@@ -113,6 +114,12 @@ export const ITEM_CATEGORIES = [
 }));
 
 export const DEFAULT_CATEGORY = "other/misc";
+
+// Every item in the collection log's Clues tab. These also keep their own
+// category (mostly gear), so an item can be in both.
+export const CLUE_UNIQUES = "other/clue-uniques";
+
+export const COLLECTION_LOG_CLUES_TAB = 2;
 
 // "Alchables" is not a category but a filter on top of them, worked out on
 // the page from live GE prices: an item is worth casting High Level Alchemy

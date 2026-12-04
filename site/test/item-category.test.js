@@ -97,6 +97,15 @@ describe("item categories", () => {
     expect(visible(coins)).toBe(true);
     groupData.applyCategoryFilter("@ALL");
     expect(visible(whip)).toBe(true);
+
+    // An item can be in two categories; the first is its main one.
+    Item.setCategories({ "gear/legs": [12480], "other/clue-uniques": [12480] });
+    const zamorakLegs = { id: 12480, name: "Zamorak d'hide chaps", quantities: { a: 1 } };
+    expect(Item.category(12480)).toBe("gear/legs");
+    groupData.applyCategoryFilter("gear/legs");
+    expect(visible(zamorakLegs)).toBe(true);
+    groupData.applyCategoryFilter("other/clue-uniques");
+    expect(visible(zamorakLegs)).toBe(true);
   });
 
   it("filters group items to alchables using GE prices", () => {
