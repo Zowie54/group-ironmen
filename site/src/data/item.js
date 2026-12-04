@@ -1,6 +1,7 @@
 import { utility } from "../utility";
 import { pubsub } from "./pubsub";
 import { api } from "./api";
+import { isAlchable, NATURE_RUNE_ID } from "./item-category";
 
 export class Item {
   constructor(id, quantity) {
@@ -96,7 +97,7 @@ export class Item {
   }
 
   static async loadItems() {
-    const response = await fetch("/data/item_data.json");
+    const [response] = await Promise.all([fetch("/data/item_data.json"), Item.loadCategories()]);
     Item.itemDetails = await response.json();
     for (const [itemId, itemDetails] of Object.entries(Item.itemDetails)) {
       const stacks = itemDetails.stacks;
@@ -105,6 +106,39 @@ export class Item {
     }
 
     pubsub.publish("item-data-loaded");
+  }
+
+  static async loadCategories() {
+    Item.categories = {};
+    try {
+      const response = await fetch("/data/item_categories.json");
+      Item.setCategories(await response.json());
+    } catch (err) {
+      console.warn("Could not load item categories", err);
+    }
+  }
+
+  // data is { category: [item ids] }. Items not listed are "other".
+  static setCategories(data) {
+    Item.categories = {};
+    for (const [category, ids] of Object.entries(data)) {
+      for (const id of ids) {
+        Item.categories[id] = category;
+      }
+    }
+  }
+
+  static category(itemId) {
+    return Item.categories?.[itemId] || "other";
+  }
+
+  static isAlchable(itemId) {
+    return isAlchable({
+      category: Item.category(itemId),
+      highAlch: Item.itemDetails?.[itemId]?.highalch,
+      gePrice: Item.gePrices?.[itemId],
+      natureRunePrice: Item.gePrices?.[NATURE_RUNE_ID],
+    });
   }
 
   static async loadGePrices() {

@@ -22,11 +22,14 @@ export class InventoryPager extends BaseElement {
     this.showIndividualPricesInput = document.querySelector("#items-page__individual-items");
     this.showIndividualPrices = this.showIndividualPricesInput.checked;
     this.playerFilter = document.querySelector(".items-page__player-filter");
+    this.categoryFilter = document.querySelector(".items-page__category-filter");
+    this.categoryFilter.value = groupData.categoryFilter;
     this.eventListener(this.searchElement, "input", this.handleSearch.bind(this));
     this.eventListener(this.sortTarget, "change", this.handleSortChange.bind(this));
     this.eventListener(this, "click", this.handleClick.bind(this));
     this.eventListener(this.showIndividualPricesInput, "change", this.handleIndividualPricesChange.bind(this));
     this.eventListener(this.playerFilter, "change", this.handlePlayerFilterChange.bind(this));
+    this.eventListener(this.categoryFilter, "change", this.handleCategoryFilterChange.bind(this));
     this.subscribe("items-updated", this.handleUpdatedItems.bind(this));
 
     this.searchElement.searchInput.value = groupData.textFilter;
@@ -54,6 +57,12 @@ export class InventoryPager extends BaseElement {
   handlePlayerFilterChange() {
     const player = this.playerFilter.value;
     groupData.applyPlayerFilter(player);
+    this.maybeRenderPage(this.currentPage, true);
+    this.render();
+  }
+
+  handleCategoryFilterChange() {
+    groupData.applyCategoryFilter(this.categoryFilter.value);
     this.maybeRenderPage(this.currentPage, true);
     this.render();
   }
