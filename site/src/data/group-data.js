@@ -13,6 +13,7 @@ export class GroupData {
     this.textFilter = "";
     this.textFilters = [""];
     this.playerFilter = "@ALL";
+    this.categoryFilter = "@ALL";
   }
 
   update(groupData) {
@@ -163,10 +164,18 @@ export class GroupData {
     return playerFilter === "@ALL" || item.quantities[playerFilter] === undefined || item.quantities[playerFilter] > 0;
   }
 
+  passesCategoryFilter(item, categoryFilter) {
+    return categoryFilter === "@ALL" || Item.category(item.id) === categoryFilter;
+  }
+
   shouldItemBeVisible(item, textFilters, playerFilter) {
     if (!item || !item.quantities) return false;
 
-    return this.passesTextFilter(item, textFilters) && this.passesPlayerFilter(item, playerFilter);
+    return (
+      this.passesTextFilter(item, textFilters) &&
+      this.passesPlayerFilter(item, playerFilter) &&
+      this.passesCategoryFilter(item, this.categoryFilter)
+    );
   }
 
   applyVisibilityAllItems(textFilters, playerFilter) {
@@ -185,6 +194,11 @@ export class GroupData {
   applyPlayerFilter(playerFilter) {
     this.playerFilter = playerFilter;
     this.applyVisibilityAllItems(this.textFilters, playerFilter);
+  }
+
+  applyCategoryFilter(categoryFilter) {
+    this.categoryFilter = categoryFilter;
+    this.applyVisibilityAllItems(this.textFilters, this.playerFilter);
   }
 
   itemQuantities(itemId) {
