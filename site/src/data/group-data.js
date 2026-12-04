@@ -165,7 +165,9 @@ export class GroupData {
   }
 
   passesCategoryFilter(item, categoryFilter) {
-    return categoryFilter === "@ALL" || Item.category(item.id) === categoryFilter;
+    if (categoryFilter === "@ALL") return true;
+    if (categoryFilter === "alchables") return item.source !== "potion-storage" && Item.isAlchable(item.id);
+    return Item.category(item.id) === categoryFilter;
   }
 
   shouldItemBeVisible(item, textFilters, playerFilter) {

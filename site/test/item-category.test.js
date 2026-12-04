@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categorizeItem } from "../src/data/item-category";
+import { categorizeItem, isAlchable } from "../src/data/item-category";
 import { GroupData } from "../src/data/group-data";
 import { Item } from "../src/data/item";
 
@@ -72,5 +72,29 @@ describe("item categories", () => {
     expect(groupData.shouldItemBeVisible(coins, [""], "@ALL")).toBe(true);
     groupData.applyCategoryFilter("@ALL");
     expect(groupData.shouldItemBeVisible(whip, [""], "@ALL")).toBe(true);
+  });
+
+  it("finds alchables", () => {
+    const base = { category: "gear", highAlch: 38400, gePrice: 37000, natureRunePrice: 100 };
+    expect(isAlchable(base)).toBe(true);
+    expect(isAlchable({ ...base, category: "other" })).toBe(true);
+    expect(isAlchable({ ...base, gePrice: 40000 })).toBe(false); // sells for more on the GE
+    expect(isAlchable({ ...base, highAlch: 90, gePrice: 50 })).toBe(false); // not worth the nature rune
+    expect(isAlchable({ ...base, gePrice: 0 })).toBe(false); // not on the GE
+    expect(isAlchable({ ...base, category: "partial" })).toBe(false); // resources are kept
+  });
+
+  it("filters group items to alchables using GE prices", () => {
+    Item.setCategories({ gear: [1127, 4151] });
+    Item.itemDetails = { 1127: { highalch: 38400 }, 4151: { highalch: 72000 } };
+    Item.gePrices = { 561: 100, 1127: 37000, 4151: 1500000 };
+    const groupData = new GroupData();
+    groupData.applyCategoryFilter("alchables");
+    expect(
+      groupData.shouldItemBeVisible({ id: 1127, name: "Rune platebody", quantities: { a: 1 } }, [""], "@ALL")
+    ).toBe(true);
+    expect(groupData.shouldItemBeVisible({ id: 4151, name: "Abyssal whip", quantities: { a: 1 } }, [""], "@ALL")).toBe(
+      false
+    );
   });
 });

@@ -20,6 +20,24 @@ export const ITEM_CATEGORIES = [
   { key: "other", label: "Other" },
 ];
 
+// "Alchables" is not one of the categories above but a filter on top of
+// them, worked out on the page from live GE prices: an item is worth casting
+// High Level Alchemy on when
+//   - it is gear or other (resources and consumables are kept for skilling
+//     and combat, even on a maxed account),
+//   - it trades on the GE and sells there for less than it alchs for, and
+//   - it alchs for more than the nature rune the cast costs (fire runes are
+//     assumed to come from a staff).
+export const ALCHABLES = { key: "alchables", label: "Alchables" };
+
+export const NATURE_RUNE_ID = 561;
+
+export function isAlchable({ category, highAlch, gePrice, natureRunePrice }) {
+  if (category !== "gear" && category !== "other") return false;
+  if (!gePrice || !highAlch) return false;
+  return highAlch > gePrice && highAlch > (natureRunePrice || 0);
+}
+
 // Items that count down in brackets like potions do, but aren't potions.
 const NOT_CONSUMABLE_DOSES =
   /^(watering can|shayzien supply|memoriam crystal|twisted|onions|cabbages|potatoes|apples|oranges|bananas|strawberries|tomatoes|basket|sack)\b.*\(\d+\)$/;

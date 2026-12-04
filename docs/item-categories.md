@@ -29,3 +29,18 @@ Re-run it after a cache update adds new items. osrsreboxed stops at late 2024,
 so newer items are matched by name: a same-named older item first, then
 names that end like gear ("... bow", "... helm"). To move an item, change the
 rules in `item-category.js` and re-run the script.
+
+## Alchables
+
+The dropdown also has **Alchables**: items worth casting High Level Alchemy
+on. It is a filter on top of the categories, so an item can be Gear and an
+alchable. It uses the live GE prices the site already loads, so it changes as
+prices move. An item is alchable when:
+
+* it is Gear or Other (resources and consumables are kept for skilling and
+  combat, even on a maxed account),
+* it trades on the GE and sells there for less than its high alch value, and
+* its high alch value is more than a nature rune costs (fire runes are assumed
+  to come from a staff).
+
+The rule is `isAlchable` in `site/src/data/item-category.js`.
