@@ -2,6 +2,7 @@
   <div class="inventory-item__top-right">
     <div class="inventory-item__name">${nameLink}</div>
     ${badge}
+    <div class="inventory-item__tags">${tagsHtml}<button class="inventory-item__tag-button" type="button" aria-label="Edit tags for ${item.name}">+ Tag</button></div>
     <div class="inventory-item__details">
       <span>${quantityLabel}</span>
       <span>${this.quantity.toLocaleString()}</span>

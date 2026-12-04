@@ -55,6 +55,10 @@ class Api {
     return `${this.baseUrl}/group/${this.groupName}/alch-blacklist`;
   }
 
+  get itemTagsUrl() {
+    return `${this.baseUrl}/group/${this.groupName}/item-tags`;
+  }
+
   get captchaEnabledUrl() {
     return `${this.baseUrl}/captcha-enabled`;
   }
@@ -282,6 +286,35 @@ class Api {
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
+  }
+
+  // Returns { tags: [{ name, item_ids }] }, or null when tags can't be shared
+  // (the demo group, or a server without the item-tags endpoint).
+  async getItemTags() {
+    if (this.exampleDataEnabled || !this.groupName) return null;
+    const response = await fetch(this.itemTagsUrl, { headers: { Authorization: this.groupToken } });
+    if (response.status === 404 || response.status === 405) return null;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  async setItemTag(tag) {
+    const response = await fetch(this.itemTagsUrl, {
+      method: "PUT",
+      headers: { Authorization: this.groupToken, "Content-Type": "application/json" },
+      body: JSON.stringify(tag),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  async deleteItemTag(name) {
+    const response = await fetch(this.itemTagsUrl, {
+      method: "DELETE",
+      headers: { Authorization: this.groupToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
   }
 
   async getCaptchaEnabled() {

@@ -7,6 +7,7 @@ import { utility } from "../utility";
 import { bestInSlot } from "./best-in-slot";
 import { BEST_IN_SLOT } from "./item-category";
 import { alchBlacklist } from "./alch-blacklist";
+import { itemTags, TAG_FILTER_PREFIX } from "./item-tags";
 
 export class GroupData {
   constructor() {
@@ -174,6 +175,9 @@ export class GroupData {
 
   passesCategoryFilter(item, categoryFilter) {
     if (categoryFilter === "@ALL") return true;
+    if (categoryFilter.startsWith(TAG_FILTER_PREFIX)) {
+      return itemTags.has(categoryFilter.slice(TAG_FILTER_PREFIX.length), item.id);
+    }
     if (categoryFilter === BEST_IN_SLOT) return item.source !== "potion-storage" && this.bestInSlot().has(item.id);
     if (categoryFilter === "alchables") {
       return item.source !== "potion-storage" && Item.isAlchable(item.id) && !alchBlacklist.matches(item.name);

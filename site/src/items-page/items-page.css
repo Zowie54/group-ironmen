@@ -73,6 +73,8 @@
   display: none;
 }
 
+.items-page__delete-tag[hidden],
+.items-page__tag-popover[hidden],
 .items-page__blacklist-toggle[hidden],
 .items-page__blacklist[hidden] {
   display: none;
@@ -112,4 +114,51 @@
   min-width: 220px;
   padding: 4px 8px;
   font-size: 16px;
+}
+
+.items-page__tag-popover {
+  position: fixed;
+  z-index: 50;
+  width: 260px;
+  max-width: calc(100vw - 16px);
+  padding: 10px 12px;
+}
+
+.items-page__tag-popover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.items-page__tag-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+
+.items-page__tag-popover-list label {
+  white-space: normal;
+}
+
+.items-page__tag-popover-new {
+  display: flex;
+  gap: 6px;
+}
+
+.items-page__tag-popover-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 16px;
+}
+
+.items-page__tag-popover-status {
+  margin: 6px 0 0;
+  font-size: 13px;
+  opacity: 0.8;
 }

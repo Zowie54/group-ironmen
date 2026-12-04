@@ -4,6 +4,7 @@ import quickselect from "../quick-select";
 import { ALCHABLES, BEST_IN_SLOT, ITEM_CATEGORIES } from "../data/item-category";
 import { alchBlacklist } from "../data/alch-blacklist";
 import { api } from "../data/api";
+import { itemTags, TAG_FILTER_PREFIX } from "../data/item-tags";
 
 export class InventoryPager extends BaseElement {
   constructor() {
@@ -29,7 +30,11 @@ export class InventoryPager extends BaseElement {
     this.subcategoryFilter = document.querySelector(".items-page__subcategory-filter");
     this.subcategoryContainer = document.querySelector(".items-page__subcategory-container");
     const [category] = groupData.categoryFilter.split("/");
-    this.categoryFilter.value = category;
+    this.tagOptions = document.querySelector(".items-page__tag-options");
+    this.renderTagOptions();
+    this.categoryFilter.value = groupData.categoryFilter.startsWith(TAG_FILTER_PREFIX)
+      ? groupData.categoryFilter
+      : category;
     this.updateSubcategoryOptions(groupData.categoryFilter);
     this.eventListener(this.searchElement, "input", this.handleSearch.bind(this));
     this.eventListener(this.sortTarget, "change", this.handleSortChange.bind(this));
@@ -54,6 +59,33 @@ export class InventoryPager extends BaseElement {
     this.eventListener(document.querySelector(".items-page__blacklist-reset"), "click", () => alchBlacklist.reset());
     this.eventListener(this.blacklistEntries, "click", this.handleBlacklistRemove.bind(this));
     this.subscribe("alch-blacklist-updated", this.handleBlacklistUpdated.bind(this));
+    this.deleteTagButton = document.querySelector(".items-page__delete-tag");
+    this.tagPopover = document.querySelector(".items-page__tag-popover");
+    this.tagPopoverList = document.querySelector(".items-page__tag-popover-list");
+    this.tagPopoverInput = document.querySelector(".items-page__tag-popover-input");
+    this.tagPopoverStatus = document.querySelector(".items-page__tag-popover-status");
+    this.eventListener(this.pageTarget, "click", this.handleTagButtonClick.bind(this));
+    this.eventListener(this.deleteTagButton, "click", this.handleDeleteTag.bind(this));
+    this.eventListener(this.tagPopoverList, "change", this.handleTagToggle.bind(this));
+    this.eventListener(
+      document.querySelector(".items-page__tag-popover-new"),
+      "submit",
+      this.handleNewTag.bind(this),
+      // Listeners are passive by default, which would ignore preventDefault.
+      { passive: false }
+    );
+    this.eventListener(document.querySelector(".items-page__tag-popover-close"), "click", () => this.closeTagPopover());
+    this.eventListener(document, "click", (evt) => {
+      // A click outside the popover closes it.
+      if (this.tagPopover.hidden || this.tagPopover.contains(evt.target)) return;
+      if (evt.target.closest(".inventory-item__tag-button")) return;
+      this.closeTagPopover();
+    });
+    this.eventListener(document, "keydown", (evt) => {
+      if (evt.key === "Escape") this.closeTagPopover();
+    });
+    this.subscribe("item-tags-updated", this.handleTagsUpdated.bind(this));
+    this.renderDeleteTagButton();
     this.renderBlacklist();
     this.subscribe("items-updated", this.handleUpdatedItems.bind(this));
 
@@ -98,8 +130,9 @@ export class InventoryPager extends BaseElement {
   }
 
   applyCategoryFilter(filter) {
-    this.renderBlacklist();
     groupData.applyCategoryFilter(filter);
+    this.renderBlacklist();
+    this.renderDeleteTagButton();
     this.maybeRenderPage(this.currentPage, true);
     this.render();
   }
@@ -127,15 +160,125 @@ export class InventoryPager extends BaseElement {
     if (groupData.categoryFilter === ALCHABLES.key) this.applyCategoryFilter(ALCHABLES.key);
   }
 
-  // Loads the group's shared list the first time Alchables is used for a
-  // group (the API has the group's login by then).
+  // Loads the group's shared blacklist and tags once the API has the group's
+  // login, which is not yet the case when the page first connects.
   connectBlacklist() {
-    if (!api.groupName || alchBlacklist.groupName === api.groupName) return;
-    alchBlacklist.groupName = api.groupName;
-    alchBlacklist.connect({
-      load: () => api.getAlchBlacklist(),
-      save: (entries) => api.setAlchBlacklist(entries),
-    });
+    if (!api.groupName) return;
+    if (alchBlacklist.groupName !== api.groupName) {
+      alchBlacklist.groupName = api.groupName;
+      alchBlacklist.connect({
+        load: () => api.getAlchBlacklist(),
+        save: (entries) => api.setAlchBlacklist(entries),
+      });
+    }
+    if (itemTags.groupName !== api.groupName) {
+      itemTags.groupName = api.groupName;
+      itemTags.connect({
+        load: () => api.getItemTags(),
+        save: (tag) => api.setItemTag(tag),
+        remove: (name) => api.deleteItemTag(name),
+      });
+    }
+  }
+
+  renderTagOptions() {
+    const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const names = itemTags.names();
+    this.tagOptions.innerHTML = names.length
+      ? names.map((name) => `<option value="${escape(TAG_FILTER_PREFIX + name)}">${escape(name)}</option>`).join("")
+      : '<option disabled value="">No tags yet: use "+ Tag" on an item</option>';
+  }
+
+  // "Delete tag" shows while a tag is the filter. The first click asks to
+  // confirm.
+  renderDeleteTagButton() {
+    const showing = groupData.categoryFilter.startsWith(TAG_FILTER_PREFIX);
+    this.deleteTagButton.hidden = !showing;
+    this.deleteTagButton.dataset.confirm = "";
+    this.deleteTagButton.textContent = "Delete tag";
+  }
+
+  handleDeleteTag() {
+    const name = groupData.categoryFilter.slice(TAG_FILTER_PREFIX.length);
+    if (!this.deleteTagButton.dataset.confirm) {
+      this.deleteTagButton.dataset.confirm = "1";
+      this.deleteTagButton.textContent = `Delete "${name}" for everyone? Click again`;
+      return;
+    }
+    itemTags.deleteTag(name);
+  }
+
+  handleTagsUpdated() {
+    const filter = groupData.categoryFilter;
+    this.renderTagOptions();
+    if (filter.startsWith(TAG_FILTER_PREFIX)) {
+      if (itemTags.tags.has(filter.slice(TAG_FILTER_PREFIX.length))) {
+        this.categoryFilter.value = filter;
+        this.applyCategoryFilter(filter);
+      } else {
+        this.categoryFilter.value = "@ALL";
+        this.handleCategoryFilterChange();
+      }
+    } else {
+      // Redraw the cards so their tag labels are current.
+      this.maybeRenderPage(this.currentPage, true);
+    }
+    if (!this.tagPopover.hidden) this.renderTagPopover();
+  }
+
+  handleTagButtonClick(evt) {
+    const button = evt.target.closest(".inventory-item__tag-button");
+    if (!button) return;
+    const card = button.closest("inventory-item");
+    this.tagPopoverItemId = Number(card.getAttribute("item-id"));
+    this.tagPopoverItemName = card.querySelector(".inventory-item__name")?.textContent.trim() || "";
+    this.renderTagPopover();
+    this.tagPopover.hidden = false;
+    const rect = button.getBoundingClientRect();
+    const width = this.tagPopover.offsetWidth;
+    const height = this.tagPopover.offsetHeight;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const below = rect.bottom + 4;
+    const top = below + height > window.innerHeight - 8 ? Math.max(8, rect.top - height - 4) : below;
+    this.tagPopover.style.left = `${left}px`;
+    this.tagPopover.style.top = `${top}px`;
+    this.tagPopoverInput.focus();
+  }
+
+  closeTagPopover() {
+    if (this.tagPopover) this.tagPopover.hidden = true;
+  }
+
+  renderTagPopover() {
+    const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const id = this.tagPopoverItemId;
+    this.tagPopover.querySelector(".items-page__tag-popover-title").textContent = this.tagPopoverItemName;
+    const names = itemTags.names();
+    this.tagPopoverList.innerHTML = names.length
+      ? names
+          .map(
+            // The site styles checkboxes through the label right after them.
+            (name, i) =>
+              `<div><input type="checkbox" id="tag-popover-${i}" data-tag="${escape(name)}" ${
+                itemTags.has(name, id) ? "checked" : ""
+              }/><label for="tag-popover-${i}">${escape(name)}</label></div>`
+          )
+          .join("")
+      : "<span>No tags yet. Make one below.</span>";
+    this.tagPopoverStatus.textContent =
+      itemTags.error ||
+      (itemTags.shared ? "Tags are shared with your whole group." : "Tags are saved in this browser only.");
+  }
+
+  handleTagToggle(evt) {
+    const box = evt.target.closest("input[data-tag]");
+    if (box) itemTags.setTagged(box.dataset.tag, this.tagPopoverItemId, box.checked);
+  }
+
+  handleNewTag(evt) {
+    evt.preventDefault();
+    itemTags.create(this.tagPopoverInput.value, this.tagPopoverItemId);
+    this.tagPopoverInput.value = "";
   }
 
   // The blacklist button only shows with the Alchables filter.
@@ -265,6 +408,7 @@ export class InventoryPager extends BaseElement {
   }
 
   handleUpdatedItems() {
+    this.connectBlacklist();
     const previousItemCount = this.numberOfItems;
     this.maybeRenderPage(this.currentPage);
 

@@ -87,3 +87,25 @@ To run it by hand:
 cd site
 node scripts/generate-item-categories.mjs
 ```
+
+## Custom tags
+
+Every item card on the Items page has a **+ Tag** button. It opens a small
+panel to tick the group's tags for that item, or type a new tag name to make
+one and put the item on it. Tags show as labels on the card. Each tag is an
+option under **Your tags** at the bottom of the category dropdown; picking
+one shows only those items, and a **Delete tag** button (click twice) removes
+it for everyone. Names are up to 40 characters, and "Sell" and "sell" are the
+same tag.
+
+Tags are shared by the whole group: the server keeps them in
+`groupironman.item_tags` (one row per group and tag) behind
+`/api/group/{group}/item-tags`:
+
+* `GET` returns `{"tags": [{"name", "item_ids"}]}`
+* `PUT` with `{"name", "item_ids"}` creates a tag or replaces its items
+* `DELETE` with `{"name"}` removes it
+
+A group can have up to 100 tags of up to 5,000 items each. A server without
+that endpoint, such as groupiron.men today, and the demo keep tags in the
+browser instead, and the panel says so.

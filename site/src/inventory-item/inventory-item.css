@@ -79,3 +79,32 @@ inventory-item.rendered {
 inventory-item[potion-storage] .inventory-item__top {
   background: hsla(280, 40%, 20%, 0.4);
 }
+
+.inventory-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 4px;
+}
+
+.inventory-item__tag,
+.inventory-item__tag-button {
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 152, 31, 0.6);
+  color: inherit;
+  background: rgba(255, 152, 31, 0.15);
+}
+
+.inventory-item__tag-button {
+  cursor: pointer;
+  background: transparent;
+  opacity: 0.7;
+}
+
+.inventory-item__tag-button:hover,
+.inventory-item__tag-button:focus-visible {
+  opacity: 1;
+}

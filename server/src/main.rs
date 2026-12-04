@@ -61,7 +61,10 @@ async fn main() -> std::io::Result<()> {
             .service(authed::get_items_history)
             .service(authed::get_collection_log)
             .service(authed::get_alch_blacklist)
-            .service(authed::set_alch_blacklist);
+            .service(authed::set_alch_blacklist)
+            .service(authed::get_item_tags)
+            .service(authed::set_item_tag)
+            .service(authed::delete_item_tag);
         let json_config = web::JsonConfig::default().limit(100000);
         let cors = Cors::default()
             .allow_any_origin()
