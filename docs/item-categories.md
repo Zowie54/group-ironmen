@@ -36,28 +36,21 @@ by hand in `TARGET_BONUSES` in `site/src/data/best-in-slot.js`: slayer task,
 undead, dragons, demons, kalphites, kurask and turoth, and wilderness.
 Weapons and two-handed weapons share the weapon slot.
 
-## Alchables
+## Alchables tag
 
-The category dropdown also has **Alchables**: items worth casting High Level
-Alchemy on, from live GE prices. An item is alchable when it is Gear or
-Other, sells on the GE for less than its high alch value, and alchs for more
-than a nature rune costs (fire runes are assumed to come from a staff). The
-rule is `isAlchable` in `site/src/data/item-category.js`.
+Alchables is a normal tag (see Custom tags below), so the group adds and removes
+items from it like any other tag. The first time a group opens the items
+page without an Alchables tag, the site makes one holding the items the
+group owns right now that are worth casting High Level Alchemy on: Gear or
+Other items that sell on the GE for less than their high alch value and alch
+for more than a nature rune costs (fire runes are assumed to come from a
+staff). Amethyst arrows, broad bolts, darts and javelins, cannonballs and
+repair kits are left out. The rules are `isAlchable` and `pickAlchables` in
+`site/src/data/item-category.js`.
 
-### Blacklist
-
-With Alchables picked, a **Blacklist** button opens the list of items to
-leave out even when alching pays. Each entry hides every item whose name
-contains it, ignoring case ("cannonball" covers every cannonball). Add,
-remove or reset entries from that panel. The defaults are amethyst arrows,
-broad bolts, darts and javelins, cannonballs and repair kits.
-
-The list is shared by the whole group: the server keeps it in
-`groupironman.alch_blacklist` (one row per group) behind
-`GET`/`PUT /api/group/{group}/alch-blacklist` (`{"entries": [...]}`; `null`
-until the group saves one, which means the defaults). A server without that
-endpoint, such as groupiron.men today, and the demo keep the list in the
-browser instead, and the panel says so.
+The tag is made once per group per browser. Items gained later are not
+added on their own, and a deleted Alchables tag is not made again in that
+browser.
 
 ## How it is built
 

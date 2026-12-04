@@ -6,7 +6,6 @@ import { QuestState, Quest } from "./quest";
 import { utility } from "../utility";
 import { bestInSlot } from "./best-in-slot";
 import { BEST_IN_SLOT } from "./item-category";
-import { alchBlacklist } from "./alch-blacklist";
 import { itemTags, TAG_FILTER_PREFIX } from "./item-tags";
 
 export class GroupData {
@@ -179,9 +178,6 @@ export class GroupData {
       return itemTags.has(categoryFilter.slice(TAG_FILTER_PREFIX.length), item.id);
     }
     if (categoryFilter === BEST_IN_SLOT) return item.source !== "potion-storage" && this.bestInSlot().has(item.id);
-    if (categoryFilter === "alchables") {
-      return item.source !== "potion-storage" && Item.isAlchable(item.id) && !alchBlacklist.matches(item.name);
-    }
     // A filter is a whole category ("herblore") or one subcategory ("herblore/herbs").
     return Item.categoriesOf(item.id).some(
       (category) => category === categoryFilter || category.startsWith(`${categoryFilter}/`)

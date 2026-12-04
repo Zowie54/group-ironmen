@@ -1,8 +1,8 @@
 import { BaseElement } from "../base-element/base-element";
 import { groupData } from "../data/group-data";
 import quickselect from "../quick-select";
-import { ALCHABLES, BEST_IN_SLOT, ITEM_CATEGORIES } from "../data/item-category";
-import { alchBlacklist } from "../data/alch-blacklist";
+import { ALCHABLES_TAG, BEST_IN_SLOT, ITEM_CATEGORIES, pickAlchables } from "../data/item-category";
+import { Item } from "../data/item";
 import { api } from "../data/api";
 import { itemTags, TAG_FILTER_PREFIX } from "../data/item-tags";
 
@@ -43,22 +43,6 @@ export class InventoryPager extends BaseElement {
     this.eventListener(this.playerFilter, "change", this.handlePlayerFilterChange.bind(this));
     this.eventListener(this.categoryFilter, "change", this.handleCategoryFilterChange.bind(this));
     this.eventListener(this.subcategoryFilter, "change", this.handleSubcategoryFilterChange.bind(this));
-    this.blacklistToggle = document.querySelector(".items-page__blacklist-toggle");
-    this.blacklistPanel = document.querySelector(".items-page__blacklist");
-    this.blacklistEntries = document.querySelector(".items-page__blacklist-entries");
-    this.blacklistInput = document.querySelector(".items-page__blacklist-input");
-    this.blacklistStatus = document.querySelector(".items-page__blacklist-status");
-    this.eventListener(this.blacklistToggle, "click", this.toggleBlacklist.bind(this));
-    this.eventListener(
-      document.querySelector(".items-page__blacklist-add"),
-      "submit",
-      this.handleBlacklistAdd.bind(this),
-      // Listeners are passive by default, which would ignore preventDefault.
-      { passive: false }
-    );
-    this.eventListener(document.querySelector(".items-page__blacklist-reset"), "click", () => alchBlacklist.reset());
-    this.eventListener(this.blacklistEntries, "click", this.handleBlacklistRemove.bind(this));
-    this.subscribe("alch-blacklist-updated", this.handleBlacklistUpdated.bind(this));
     this.deleteTagButton = document.querySelector(".items-page__delete-tag");
     this.tagPopover = document.querySelector(".items-page__tag-popover");
     this.tagPopoverList = document.querySelector(".items-page__tag-popover-list");
@@ -86,7 +70,6 @@ export class InventoryPager extends BaseElement {
     });
     this.subscribe("item-tags-updated", this.handleTagsUpdated.bind(this));
     this.renderDeleteTagButton();
-    this.renderBlacklist();
     this.subscribe("items-updated", this.handleUpdatedItems.bind(this));
 
     this.searchElement.searchInput.value = groupData.textFilter;
@@ -131,54 +114,48 @@ export class InventoryPager extends BaseElement {
 
   applyCategoryFilter(filter) {
     groupData.applyCategoryFilter(filter);
-    this.renderBlacklist();
     this.renderDeleteTagButton();
     this.maybeRenderPage(this.currentPage, true);
     this.render();
   }
 
-  toggleBlacklist() {
-    const open = this.blacklistPanel.hidden;
-    this.blacklistPanel.hidden = !open;
-    this.blacklistToggle.setAttribute("aria-expanded", String(open));
-    if (open) this.blacklistInput.focus();
-  }
-
-  handleBlacklistAdd(evt) {
-    evt.preventDefault();
-    alchBlacklist.add(this.blacklistInput.value);
-    this.blacklistInput.value = "";
-  }
-
-  handleBlacklistRemove(evt) {
-    const button = evt.target.closest("[data-entry]");
-    if (button) alchBlacklist.remove(button.dataset.entry);
-  }
-
-  handleBlacklistUpdated() {
-    this.renderBlacklist();
-    if (groupData.categoryFilter === ALCHABLES.key) this.applyCategoryFilter(ALCHABLES.key);
-  }
-
-  // Loads the group's shared blacklist and tags once the API has the group's
-  // login, which is not yet the case when the page first connects.
-  connectBlacklist() {
-    if (!api.groupName) return;
-    if (alchBlacklist.groupName !== api.groupName) {
-      alchBlacklist.groupName = api.groupName;
-      alchBlacklist.connect({
-        load: () => api.getAlchBlacklist(),
-        save: (entries) => api.setAlchBlacklist(entries),
-      });
+  // Loads the group's shared tags once the API has the group's login, which
+  // is not yet the case when the page first connects.
+  connectTags() {
+    const group = this.tagsGroup();
+    if (!group) return;
+    if (itemTags.groupName !== group) {
+      itemTags.groupName = group;
+      itemTags
+        .connect({
+          load: () => api.getItemTags(),
+          save: (tag) => api.setItemTag(tag),
+          remove: (name) => api.deleteItemTag(name),
+        })
+        .then(() => this.maybeMakeAlchablesTag());
     }
-    if (itemTags.groupName !== api.groupName) {
-      itemTags.groupName = api.groupName;
-      itemTags.connect({
-        load: () => api.getItemTags(),
-        save: (tag) => api.setItemTag(tag),
-        remove: (name) => api.deleteItemTag(name),
-      });
+  }
+
+  // A group without an Alchables tag gets one, once, holding the items that
+  // are worth alching right now (see pickAlchables). After that it is a
+  // normal tag. Remembered per browser so a deleted tag stays deleted.
+  // The demo has no group name, so its tags live in this browser under "@EXAMPLE".
+  tagsGroup() {
+    return api.groupName || (api.exampleDataEnabled ? "@EXAMPLE" : null);
+  }
+
+  maybeMakeAlchablesTag() {
+    if (!itemTags.connected || itemTags.find(ALCHABLES_TAG)) return;
+    const items = Object.values(groupData.groupItems);
+    if (items.length === 0 || Object.keys(Item.gePrices || {}).length === 0) return;
+    const doneKey = `alchablesTagMade:${this.tagsGroup()}`;
+    try {
+      if (localStorage.getItem(doneKey)) return;
+      localStorage.setItem(doneKey, "1");
+    } catch (err) {
+      // No storage: make the tag anyway.
     }
+    itemTags.saveTag(ALCHABLES_TAG, new Set(pickAlchables(items, (id) => Item.isAlchable(id))));
   }
 
   renderTagOptions() {
@@ -281,34 +258,6 @@ export class InventoryPager extends BaseElement {
     this.tagPopoverInput.value = "";
   }
 
-  // The blacklist button only shows with the Alchables filter.
-  renderBlacklist() {
-    const showing = this.categoryFilter.value === ALCHABLES.key;
-    if (showing) this.connectBlacklist();
-    this.blacklistToggle.hidden = !showing;
-    if (!showing) {
-      this.blacklistPanel.hidden = true;
-      this.blacklistToggle.setAttribute("aria-expanded", "false");
-    }
-    this.blacklistToggle.querySelector(".items-page__blacklist-count").textContent = alchBlacklist.entries.length;
-    this.blacklistStatus.textContent =
-      alchBlacklist.error ||
-      (alchBlacklist.shared
-        ? "Shared with your whole group."
-        : "Saved in this browser only. This server can't share the list with your group yet.");
-    const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    this.blacklistEntries.innerHTML = alchBlacklist.entries.length
-      ? alchBlacklist.entries
-          .map(
-            (entry) =>
-              `<li><span>${escape(entry)}</span><button class="men-button" type="button" data-entry="${escape(
-                entry
-              )}" aria-label="Remove ${escape(entry)}">✕</button></li>`
-          )
-          .join("")
-      : "<li>Nothing blacklisted.</li>";
-  }
-
   // Fills the subcategory dropdown for the chosen category, or hides it when
   // the category has none (All, Alchables).
   updateSubcategoryOptions(filter) {
@@ -408,7 +357,8 @@ export class InventoryPager extends BaseElement {
   }
 
   handleUpdatedItems() {
-    this.connectBlacklist();
+    this.connectTags();
+    this.maybeMakeAlchablesTag();
     const previousItemCount = this.numberOfItems;
     this.maybeRenderPage(this.currentPage);
 

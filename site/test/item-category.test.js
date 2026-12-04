@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categorizeItem, isAlchable, ITEM_CATEGORIES } from "../src/data/item-category";
+import { categorizeItem, isAlchable, ITEM_CATEGORIES, pickAlchables } from "../src/data/item-category";
 import { GroupData } from "../src/data/group-data";
 import { Item } from "../src/data/item";
 
@@ -108,17 +108,15 @@ describe("item categories", () => {
     expect(visible(zamorakLegs)).toBe(true);
   });
 
-  it("filters group items to alchables using GE prices", () => {
-    Item.setCategories({ "gear/body": [1127], "gear/weapons": [4151] });
-    Item.itemDetails = { 1127: { highalch: 38400 }, 4151: { highalch: 72000 } };
-    Item.gePrices = { 561: 100, 1127: 37000, 4151: 1500000 };
-    const groupData = new GroupData();
-    groupData.applyCategoryFilter("alchables");
-    expect(
-      groupData.shouldItemBeVisible({ id: 1127, name: "Rune platebody", quantities: { a: 1 } }, [""], "@ALL")
-    ).toBe(true);
-    expect(groupData.shouldItemBeVisible({ id: 4151, name: "Abyssal whip", quantities: { a: 1 } }, [""], "@ALL")).toBe(
-      false
-    );
+  it("picks the items to start the Alchables tag with", () => {
+    const items = [
+      { id: 1127, name: "Rune platebody" },
+      { id: 4151, name: "Abyssal whip" },
+      { id: 21326, name: "Amethyst arrow" },
+      { id: 2, name: "Steel cannonball" },
+      { id: 1127, name: "Rune platebody", source: "potion-storage" },
+    ];
+    const alchable = new Set([1127, 21326, 2]);
+    expect(pickAlchables(items, (id) => alchable.has(id))).toEqual([1127]);
   });
 });

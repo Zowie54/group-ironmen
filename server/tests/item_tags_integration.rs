@@ -1,4 +1,4 @@
-use deadpool_postgres::{ManagerConfig, Object, Pool, RecyclingMethod};
+use deadpool_postgres::{ManagerConfig, Pool, RecyclingMethod};
 use std::env;
 use tokio_postgres::NoTls;
 

@@ -42,6 +42,7 @@ export class ItemTags {
       this.error = "Couldn't load the group's tags, so this browser's tags are shown.";
       this.tags = this.loadLocal();
     }
+    this.connected = true;
     this.publish();
   }
 

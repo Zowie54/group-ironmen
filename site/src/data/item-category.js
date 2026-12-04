@@ -125,15 +125,34 @@ export const CLUE_UNIQUES = "other/clue-uniques";
 
 export const COLLECTION_LOG_CLUES_TAB = 2;
 
-// "Alchables" is not a category but a filter on top of them, worked out on
-// the page from live GE prices: an item is worth casting High Level Alchemy
-// on when
+// "Alchables" is a tag (see item-tags.js), not a category. When a group has
+// no Alchables tag yet, the Items page makes one from the group's items that
+// isAlchable() picks, leaving out names that contain ALCHABLES_SEED_EXCLUDE.
+// After that the group edits it like any other tag. An item is picked when
 //   - it is gear or other (resources and consumables are kept for skilling
 //     and combat, even on a maxed account),
 //   - it trades on the GE and sells there for less than it alchs for, and
 //   - it alchs for more than the nature rune the cast costs (fire runes are
 //     assumed to come from a staff).
-export const ALCHABLES = { key: "alchables", label: "Alchables" };
+export const ALCHABLES_TAG = "Alchables";
+
+export const ALCHABLES_SEED_EXCLUDE = [
+  "amethyst arrow",
+  "amethyst broad bolts",
+  "amethyst dart",
+  "amethyst javelin",
+  "cannonball",
+  "repair kit",
+];
+
+// The ids of the items to start the Alchables tag with. items: [{ id, name }].
+export function pickAlchables(items, isAlchableId) {
+  return items
+    .filter((item) => item.source !== "potion-storage")
+    .filter((item) => isAlchableId(item.id))
+    .filter((item) => !ALCHABLES_SEED_EXCLUDE.some((part) => (item.name || "").toLowerCase().includes(part)))
+    .map((item) => item.id);
+}
 
 export const NATURE_RUNE_ID = 561;
 

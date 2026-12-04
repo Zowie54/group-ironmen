@@ -51,10 +51,6 @@ class Api {
     return `${this.baseUrl}/group/${this.groupName}/get-items-history`;
   }
 
-  get alchBlacklistUrl() {
-    return `${this.baseUrl}/group/${this.groupName}/alch-blacklist`;
-  }
-
   get itemTagsUrl() {
     return `${this.baseUrl}/group/${this.groupName}/item-tags`;
   }
@@ -265,26 +261,6 @@ class Api {
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    return response.json();
-  }
-
-  // Returns { entries: [...] | null }, or null when the list can't be shared
-  // (the demo group, or a server without the alch-blacklist endpoint).
-  async getAlchBlacklist() {
-    if (this.exampleDataEnabled || !this.groupName) return null;
-    const response = await fetch(this.alchBlacklistUrl, { headers: { Authorization: this.groupToken } });
-    if (response.status === 404 || response.status === 405) return null;
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json();
-  }
-
-  async setAlchBlacklist(entries) {
-    const response = await fetch(this.alchBlacklistUrl, {
-      method: "PUT",
-      headers: { Authorization: this.groupToken, "Content-Type": "application/json" },
-      body: JSON.stringify({ entries }),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   }
 

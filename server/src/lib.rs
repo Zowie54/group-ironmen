@@ -1,4 +1,3 @@
-pub mod alch_blacklist;
 pub mod auth_middleware;
 pub mod authed;
 pub mod config;
