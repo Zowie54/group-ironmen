@@ -50,19 +50,25 @@ rule is `isAlchable` in `site/src/data/item-category.js`.
 
 * `site/public/data/item_categories.json`: item ids per
   `category/subcategory`. Items not listed are Other > Miscellaneous.
-* `site/public/data/item_equipment.json`: slot and equipment stats per item,
-  for best in slot.
+* `site/public/data/item_equipment.json`: slot and equipment bonuses per
+  item, for best in slot.
 
-It uses the rules in `site/src/data/item-category.js` and the osrsreboxed
-item database for wearable items, slots and stats:
+Which items can be worn, their slot and their bonuses come from the OSRS
+Wiki's Bucket API (`site/scripts/wiki-equipment.mjs`, the same query the
+wiki's DPS calculator uses). The rest of the rules are in
+`site/src/data/item-category.js`.
+
+The **Update item stats from the wiki** GitHub Action
+(`.github/workflows/item-stats-update.yml`) runs this every Monday at 09:00
+UTC, and can be started by hand from the Actions tab. When anything changed
+it opens a pull request from the `item-stats-update` branch (or updates the
+one already open). It needs Actions turned on for the repository, and
+"Allow GitHub Actions to create and approve pull requests" ticked under
+Settings > Actions > General.
+
+To run it by hand:
 
 ```sh
 cd site
-curl -L -o /tmp/items-complete.json https://raw.githubusercontent.com/0xNeffarion/osrsreboxed-db/master/docs/items-complete.json
-node scripts/generate-item-categories.mjs /tmp/items-complete.json
+node scripts/generate-item-categories.mjs
 ```
-
-Re-run it after a cache update adds new items. osrsreboxed stops at late 2024,
-so newer items are matched to a same-named older item, then by names that end
-like gear. Newer items with no match have no stats, so they can't be best in
-slot until the data catches up.
