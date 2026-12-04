@@ -1,3 +1,4 @@
+use crate::alch_blacklist;
 use crate::auth_middleware::Authenticated;
 use crate::db;
 use crate::error::ApiError;
@@ -11,7 +12,7 @@ use crate::validators::{valid_name, validate_member_prop_length, ArrayFormat};
 use actix_web::{delete, get, post, put, web, Error, HttpResponse};
 use chrono::{DateTime, Utc};
 use deadpool_postgres::{Client, Pool};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::sync::mpsc;
 
@@ -323,6 +324,37 @@ pub async fn get_items_history(
     let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
     let history = item_history::get_group_items_history(&client, auth.group_id, since).await?;
     Ok(web::Json(history))
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AlchBlacklist {
+    /// None when the group never saved a list; the site then uses its defaults.
+    pub entries: Option<Vec<String>>,
+}
+
+#[get("/alch-blacklist")]
+pub async fn get_alch_blacklist(
+    auth: Authenticated,
+    db_pool: web::Data<Pool>,
+) -> Result<web::Json<AlchBlacklist>, Error> {
+    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
+    let entries = alch_blacklist::get_alch_blacklist(&client, auth.group_id).await?;
+    Ok(web::Json(AlchBlacklist { entries }))
+}
+
+#[put("/alch-blacklist")]
+pub async fn set_alch_blacklist(
+    auth: Authenticated,
+    db_pool: web::Data<Pool>,
+    body: web::Json<AlchBlacklist>,
+) -> Result<web::Json<AlchBlacklist>, Error> {
+    let entries = alch_blacklist::normalize_entries(body.entries.as_deref().unwrap_or(&[]))?;
+    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
+    alch_blacklist::set_alch_blacklist(&client, auth.group_id, &entries).await?;
+    Ok(web::Json(AlchBlacklist {
+        entries: Some(entries),
+    }))
 }
 
 #[get("/am-i-logged-in")]

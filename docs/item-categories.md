@@ -44,6 +44,21 @@ Other, sells on the GE for less than its high alch value, and alchs for more
 than a nature rune costs (fire runes are assumed to come from a staff). The
 rule is `isAlchable` in `site/src/data/item-category.js`.
 
+### Blacklist
+
+With Alchables picked, a **Blacklist** button opens the list of items to
+leave out even when alching pays. Each entry hides every item whose name
+contains it, ignoring case ("cannonball" covers every cannonball). Add,
+remove or reset entries from that panel. The defaults are amethyst arrows,
+broad bolts, darts and javelins, cannonballs and repair kits.
+
+The list is shared by the whole group: the server keeps it in
+`groupironman.alch_blacklist` (one row per group) behind
+`GET`/`PUT /api/group/{group}/alch-blacklist` (`{"entries": [...]}`; `null`
+until the group saves one, which means the defaults). A server without that
+endpoint, such as groupiron.men today, and the demo keep the list in the
+browser instead, and the panel says so.
+
 ## How it is built
 
 `site/scripts/generate-item-categories.mjs` writes two files:

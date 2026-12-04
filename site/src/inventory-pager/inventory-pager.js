@@ -1,7 +1,9 @@
 import { BaseElement } from "../base-element/base-element";
 import { groupData } from "../data/group-data";
 import quickselect from "../quick-select";
-import { BEST_IN_SLOT, ITEM_CATEGORIES } from "../data/item-category";
+import { ALCHABLES, BEST_IN_SLOT, ITEM_CATEGORIES } from "../data/item-category";
+import { alchBlacklist } from "../data/alch-blacklist";
+import { api } from "../data/api";
 
 export class InventoryPager extends BaseElement {
   constructor() {
@@ -36,6 +38,23 @@ export class InventoryPager extends BaseElement {
     this.eventListener(this.playerFilter, "change", this.handlePlayerFilterChange.bind(this));
     this.eventListener(this.categoryFilter, "change", this.handleCategoryFilterChange.bind(this));
     this.eventListener(this.subcategoryFilter, "change", this.handleSubcategoryFilterChange.bind(this));
+    this.blacklistToggle = document.querySelector(".items-page__blacklist-toggle");
+    this.blacklistPanel = document.querySelector(".items-page__blacklist");
+    this.blacklistEntries = document.querySelector(".items-page__blacklist-entries");
+    this.blacklistInput = document.querySelector(".items-page__blacklist-input");
+    this.blacklistStatus = document.querySelector(".items-page__blacklist-status");
+    this.eventListener(this.blacklistToggle, "click", this.toggleBlacklist.bind(this));
+    this.eventListener(
+      document.querySelector(".items-page__blacklist-add"),
+      "submit",
+      this.handleBlacklistAdd.bind(this),
+      // Listeners are passive by default, which would ignore preventDefault.
+      { passive: false }
+    );
+    this.eventListener(document.querySelector(".items-page__blacklist-reset"), "click", () => alchBlacklist.reset());
+    this.eventListener(this.blacklistEntries, "click", this.handleBlacklistRemove.bind(this));
+    this.subscribe("alch-blacklist-updated", this.handleBlacklistUpdated.bind(this));
+    this.renderBlacklist();
     this.subscribe("items-updated", this.handleUpdatedItems.bind(this));
 
     this.searchElement.searchInput.value = groupData.textFilter;
@@ -79,9 +98,72 @@ export class InventoryPager extends BaseElement {
   }
 
   applyCategoryFilter(filter) {
+    this.renderBlacklist();
     groupData.applyCategoryFilter(filter);
     this.maybeRenderPage(this.currentPage, true);
     this.render();
+  }
+
+  toggleBlacklist() {
+    const open = this.blacklistPanel.hidden;
+    this.blacklistPanel.hidden = !open;
+    this.blacklistToggle.setAttribute("aria-expanded", String(open));
+    if (open) this.blacklistInput.focus();
+  }
+
+  handleBlacklistAdd(evt) {
+    evt.preventDefault();
+    alchBlacklist.add(this.blacklistInput.value);
+    this.blacklistInput.value = "";
+  }
+
+  handleBlacklistRemove(evt) {
+    const button = evt.target.closest("[data-entry]");
+    if (button) alchBlacklist.remove(button.dataset.entry);
+  }
+
+  handleBlacklistUpdated() {
+    this.renderBlacklist();
+    if (groupData.categoryFilter === ALCHABLES.key) this.applyCategoryFilter(ALCHABLES.key);
+  }
+
+  // Loads the group's shared list the first time Alchables is used for a
+  // group (the API has the group's login by then).
+  connectBlacklist() {
+    if (!api.groupName || alchBlacklist.groupName === api.groupName) return;
+    alchBlacklist.groupName = api.groupName;
+    alchBlacklist.connect({
+      load: () => api.getAlchBlacklist(),
+      save: (entries) => api.setAlchBlacklist(entries),
+    });
+  }
+
+  // The blacklist button only shows with the Alchables filter.
+  renderBlacklist() {
+    const showing = this.categoryFilter.value === ALCHABLES.key;
+    if (showing) this.connectBlacklist();
+    this.blacklistToggle.hidden = !showing;
+    if (!showing) {
+      this.blacklistPanel.hidden = true;
+      this.blacklistToggle.setAttribute("aria-expanded", "false");
+    }
+    this.blacklistToggle.querySelector(".items-page__blacklist-count").textContent = alchBlacklist.entries.length;
+    this.blacklistStatus.textContent =
+      alchBlacklist.error ||
+      (alchBlacklist.shared
+        ? "Shared with your whole group."
+        : "Saved in this browser only. This server can't share the list with your group yet.");
+    const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    this.blacklistEntries.innerHTML = alchBlacklist.entries.length
+      ? alchBlacklist.entries
+          .map(
+            (entry) =>
+              `<li><span>${escape(entry)}</span><button class="men-button" type="button" data-entry="${escape(
+                entry
+              )}" aria-label="Remove ${escape(entry)}">✕</button></li>`
+          )
+          .join("")
+      : "<li>Nothing blacklisted.</li>";
   }
 
   // Fills the subcategory dropdown for the chosen category, or hides it when

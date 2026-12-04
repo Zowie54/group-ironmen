@@ -22,6 +22,9 @@
   <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover items-page__subcategory-container" hidden>
     <select class="items-page__subcategory-filter"></select>
   </div>
+  <button class="men-button items-page__blacklist-toggle" hidden aria-expanded="false" aria-controls="items-page__blacklist">
+    Blacklist (<span class="items-page__blacklist-count">0</span>)
+  </button>
   <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover">
     <select class="items-page__player-filter"></select>
   </div>
@@ -39,4 +42,16 @@
     GE:&nbsp;<span class="items-page__total-ge-price">0</span><span>gp</span>
   </span>
 </div>
+<section id="items-page__blacklist" class="items-page__blacklist rsborder rsbackground" hidden>
+  <p class="items-page__blacklist-help">
+    These never show under Alchables. Each entry hides every item whose name contains it, so "cannonball" covers
+    every cannonball. <span class="items-page__blacklist-status"></span>
+  </p>
+  <ul class="items-page__blacklist-entries"></ul>
+  <form class="items-page__blacklist-add">
+    <input class="items-page__blacklist-input" type="text" placeholder="Item name or part of one" aria-label="Item to blacklist" />
+    <button class="men-button" type="submit">Add</button>
+    <button class="men-button items-page__blacklist-reset" type="button">Reset to defaults</button>
+  </form>
+</section>
 <section class="items-page__list"></section>
