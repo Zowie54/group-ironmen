@@ -1,7 +1,7 @@
 import { BaseElement } from "../base-element/base-element";
 import { groupData } from "../data/group-data";
 import quickselect from "../quick-select";
-import { ITEM_CATEGORIES } from "../data/item-category";
+import { BEST_IN_SLOT, ITEM_CATEGORIES } from "../data/item-category";
 
 export class InventoryPager extends BaseElement {
   constructor() {
@@ -246,12 +246,16 @@ export class InventoryPager extends BaseElement {
     let items = "";
     for (const item of page) {
       const potionAttr = item.source === "potion-storage" ? "potion-storage" : "";
+      // Hovering a best-in-slot item names the stats that put it there.
+      const bisStats = groupData.categoryFilter === BEST_IN_SLOT ? groupData.bestInSlot().get(item.id) : null;
+      const titleAttr = bisStats ? `title="Best in slot for: ${bisStats.join(", ")}"` : "";
       items += `
 <inventory-item item-id="${item.id}"
                 class="rsborder rsbackground"
                 ${this.showIndividualPrices ? "individual-prices" : ""}
                 ${groupData.playerFilter !== "@ALL" ? `player-filter="${groupData.playerFilter}"` : ""}
-                ${potionAttr}>
+                ${potionAttr}
+                ${titleAttr}>
 </inventory-item>
 `;
     }

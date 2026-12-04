@@ -11,6 +11,7 @@
 // src/data/item-category.js. Re-run after cache updates.
 import fs from "fs";
 import { categorizeItem, CLUE_UNIQUES, COLLECTION_LOG_CLUES_TAB, DEFAULT_CATEGORY } from "../src/data/item-category.js";
+import { targetBonusesFor } from "../src/data/best-in-slot.js";
 
 const reboxedPath = process.argv[2];
 if (!reboxedPath) {
@@ -27,9 +28,34 @@ const LIKELY_GEAR =
 
 const slotOf = (item) => item?.equipment?.slot;
 
+// [slot, ...stats] in the order of EQUIPMENT_STATS in src/data/best-in-slot.js.
+const STAT_KEYS = [
+  "attack_stab",
+  "attack_slash",
+  "attack_crush",
+  "attack_magic",
+  "attack_ranged",
+  "defence_stab",
+  "defence_slash",
+  "defence_crush",
+  "defence_magic",
+  "defence_ranged",
+  "melee_strength",
+  "ranged_strength",
+  "magic_damage",
+  "prayer",
+];
+const equipmentOf = (item) => {
+  const equipment = item?.equipment;
+  if (!equipment?.slot) return null;
+  const slot = equipment.slot === "2h" ? "weapon" : equipment.slot;
+  return [slot, ...STAT_KEYS.map((key) => equipment[key] || 0)];
+};
+const equipmentData = {};
+
 const equipableByName = new Map();
 for (const item of Object.values(reboxed)) {
-  if (item.equipable_by_player) equipableByName.set(item.name.toLowerCase(), slotOf(item));
+  if (item.equipable_by_player) equipableByName.set(item.name.toLowerCase(), item);
 }
 
 const allNames = new Set(Object.values(itemData).map((item) => item.name.toLowerCase()));
@@ -40,12 +66,18 @@ for (const [id, item] of Object.entries(itemData)) {
   const lower = item.name.toLowerCase();
   let equipable = false;
   let slot;
+  let source = null;
   if (known?.equipable_by_player) {
-    equipable = true;
-    slot = slotOf(known);
+    source = known;
   } else if (equipableByName.has(lower)) {
+    source = equipableByName.get(lower);
+  }
+  if (source) {
     equipable = true;
-    slot = equipableByName.get(lower);
+    slot = slotOf(source);
+    const equipment = equipmentOf(source);
+    const hasStats = equipment && equipment.slice(1).some((value) => value !== 0);
+    if (hasStats || (equipment && Object.keys(targetBonusesFor(item.name)).length > 0)) equipmentData[id] = equipment;
   } else if (!known && LIKELY_GEAR.test(lower)) {
     equipable = true;
   }
@@ -66,4 +98,6 @@ result[CLUE_UNIQUES] = Object.entries(itemData)
   .map(([id]) => parseInt(id));
 
 fs.writeFileSync("public/data/item_categories.json", JSON.stringify(result));
+fs.writeFileSync("public/data/item_equipment.json", JSON.stringify(equipmentData));
+console.log(`equipment stats: ${Object.keys(equipmentData).length} items`);
 for (const [key, ids] of Object.entries(result).sort()) console.log(`${key}: ${ids.length}`);

@@ -12,6 +12,7 @@ export const ITEM_CATEGORIES = [
     key: "gear",
     label: "Gear",
     subs: [
+      ["bis", "Best in slot (group)"],
       ["weapons", "Weapons"],
       ["ammo", "Ammunition"],
       ["head", "Head"],
@@ -114,6 +115,9 @@ export const ITEM_CATEGORIES = [
 }));
 
 export const DEFAULT_CATEGORY = "other/misc";
+
+// Worked out on the page from what the group owns, see best-in-slot.js.
+export const BEST_IN_SLOT = "gear/bis";
 
 // Every item in the collection log's Clues tab. These also keep their own
 // category (mostly gear), so an item can be in both.

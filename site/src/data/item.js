@@ -97,7 +97,7 @@ export class Item {
   }
 
   static async loadItems() {
-    const [response] = await Promise.all([fetch("/data/item_data.json"), Item.loadCategories()]);
+    const [response] = await Promise.all([fetch("/data/item_data.json"), Item.loadCategories(), Item.loadEquipment()]);
     Item.itemDetails = await response.json();
     for (const [itemId, itemDetails] of Object.entries(Item.itemDetails)) {
       const stacks = itemDetails.stacks;
@@ -106,6 +106,17 @@ export class Item {
     }
 
     pubsub.publish("item-data-loaded");
+  }
+
+  // { id: [slot, ...stats] }, see EQUIPMENT_STATS in best-in-slot.js.
+  static async loadEquipment() {
+    Item.equipment = {};
+    try {
+      const response = await fetch("/data/item_equipment.json");
+      Item.equipment = await response.json();
+    } catch (err) {
+      console.warn("Could not load item equipment stats", err);
+    }
   }
 
   static async loadCategories() {

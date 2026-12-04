@@ -81,12 +81,9 @@ describe("api", () => {
 
     await api.getGroupData();
 
-    expect(globalThis.fetch).toHaveBeenCalledWith(
-      "/api/group/gim/get-group-data?from_time=2026-03-30T00:00:00.000Z",
-      {
-        headers: { Authorization: "token" },
-      },
-    );
+    expect(globalThis.fetch).toHaveBeenCalledWith("/api/group/gim/get-group-data?from_time=2026-03-30T00:00:00.000Z", {
+      headers: { Authorization: "token" },
+    });
     expect(updateSpy).toHaveBeenCalledWith(payload);
     expect(api.nextCheck).toBe("2026-03-30T00:00:05.000Z");
     expect(publishSpy).toHaveBeenCalledWith("get-group-data", groupData);
@@ -152,46 +149,30 @@ describe("api", () => {
     await api.getGePrices();
     await api.getCaptchaEnabled();
 
-    expect(globalThis.fetch).toHaveBeenNthCalledWith(
-      1,
-      "/api/create-group",
-      {
-        body: JSON.stringify({
-          name: "new-group",
-          member_names: ["Alice", "Bob"],
-          captcha_response: "captcha-token",
-        }),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      },
-    );
-    expect(globalThis.fetch).toHaveBeenNthCalledWith(
-      2,
-      "/api/group/gim/add-group-member",
-      {
-        body: JSON.stringify({ name: "Charlie" }),
-        headers: { "Content-Type": "application/json", Authorization: "token" },
-        method: "POST",
-      },
-    );
-    expect(globalThis.fetch).toHaveBeenNthCalledWith(
-      3,
-      "/api/group/gim/delete-group-member",
-      {
-        body: JSON.stringify({ name: "Charlie" }),
-        headers: { "Content-Type": "application/json", Authorization: "token" },
-        method: "DELETE",
-      },
-    );
-    expect(globalThis.fetch).toHaveBeenNthCalledWith(
-      4,
-      "/api/group/gim/rename-group-member",
-      {
-        body: JSON.stringify({ original_name: "Charlie", new_name: "Charlotte" }),
-        headers: { "Content-Type": "application/json", Authorization: "token" },
-        method: "PUT",
-      },
-    );
+    expect(globalThis.fetch).toHaveBeenNthCalledWith(1, "/api/create-group", {
+      body: JSON.stringify({
+        name: "new-group",
+        member_names: ["Alice", "Bob"],
+        captcha_response: "captcha-token",
+      }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    });
+    expect(globalThis.fetch).toHaveBeenNthCalledWith(2, "/api/group/gim/add-group-member", {
+      body: JSON.stringify({ name: "Charlie" }),
+      headers: { "Content-Type": "application/json", Authorization: "token" },
+      method: "POST",
+    });
+    expect(globalThis.fetch).toHaveBeenNthCalledWith(3, "/api/group/gim/delete-group-member", {
+      body: JSON.stringify({ name: "Charlie" }),
+      headers: { "Content-Type": "application/json", Authorization: "token" },
+      method: "DELETE",
+    });
+    expect(globalThis.fetch).toHaveBeenNthCalledWith(4, "/api/group/gim/rename-group-member", {
+      body: JSON.stringify({ original_name: "Charlie", new_name: "Charlotte" }),
+      headers: { "Content-Type": "application/json", Authorization: "token" },
+      method: "PUT",
+    });
     expect(globalThis.fetch).toHaveBeenNthCalledWith(5, "/api/group/gim/am-i-logged-in", {
       headers: { Authorization: "token" },
     });
