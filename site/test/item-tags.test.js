@@ -33,6 +33,19 @@ describe("item tags", () => {
     expect(new ItemTags(store).names()).toEqual(["Sell"]);
   });
 
+  it("renames a tag, but not onto another tag's name", async () => {
+    const tags = new ItemTags(memoryStore());
+    await tags.connect({ load: async () => null });
+    await tags.create("Sell", 4151);
+    await tags.create("Keep", 995);
+    expect(await tags.rename("Sell", "  To sell ")).toBe("To sell");
+    expect(tags.names()).toEqual(["Keep", "To sell"]);
+    expect(tags.has("To sell", 4151)).toBe(true);
+    expect(await tags.rename("To sell", "keep")).toBe(null);
+    expect(tags.error).toMatch(/already a tag/);
+    expect(tags.names()).toEqual(["Keep", "To sell"]);
+  });
+
   it("saves to the group when shared", async () => {
     const saved = [];
     const removed = [];

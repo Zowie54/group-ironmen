@@ -62,7 +62,10 @@ async fn main() -> std::io::Result<()> {
             .service(authed::get_collection_log)
             .service(authed::get_item_tags)
             .service(authed::set_item_tag)
-            .service(authed::delete_item_tag);
+            .service(authed::delete_item_tag)
+            .service(authed::get_category_edits)
+            .service(authed::set_category_edit)
+            .service(authed::delete_category_edit);
         let json_config = web::JsonConfig::default().limit(100000);
         let cors = Cors::default()
             .allow_any_origin()

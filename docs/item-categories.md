@@ -87,8 +87,8 @@ Every item card on the Items page has a **+ Tag** button. It opens a small
 panel to tick the group's tags for that item, or type a new tag name to make
 one and put the item on it. Tags show as labels on the card. Each tag is an
 option under **Your tags** at the bottom of the category dropdown; picking
-one shows only those items, and a **Delete tag** button (click twice) removes
-it for everyone. Names are up to 40 characters, and "Sell" and "sell" are the
+one shows only those items, a **Rename** button renames it, and a **Delete
+tag** button (click twice) removes it for everyone. Names are up to 40 characters, and "Sell" and "sell" are the
 same tag.
 
 Tags are shared by the whole group: the server keeps them in
@@ -102,3 +102,28 @@ Tags are shared by the whole group: the server keeps them in
 A group can have up to 100 tags of up to 5,000 items each. A server without
 that endpoint, such as groupiron.men today, and the demo keep tags in the
 browser instead, and the panel says so.
+
+## Editing categories
+
+Categories work like tags too. Each item card shows its subcategories as grey
+labels next to the group's own tags. The **+ Tag** panel lists them with a
+tick: untick one to take the item out, or pick another subcategory from
+**Add to a category…** to put it there as well. With a category or
+subcategory chosen as the filter, **Rename** gives it a new name, and
+**Reset to default** (click twice, shown once it has been changed) puts back
+the items and name it ships with. Best in slot (group) is worked out from
+what the group owns, so it can be renamed but its items can't be edited.
+
+Only the differences from the shipped lists are stored, so a refresh of the
+wiki data still reaches categories the group has edited. The server keeps
+them in `groupironman.category_edits` (one row per group and category key)
+behind `/api/group/{group}/category-edits`:
+
+* `GET` returns `{"edits": [{"key", "label", "added", "removed"}]}`
+* `PUT` with `{"key", "label", "added", "removed"}` saves one category's
+  changes (`label` null means the default name)
+* `DELETE` with `{"key"}` resets it
+
+Up to 200 categories can be edited, with up to 5,000 items added and 5,000
+removed each. As with tags, the demo and servers without the endpoint keep
+the changes in the browser.

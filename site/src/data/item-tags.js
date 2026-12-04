@@ -136,6 +136,25 @@ export class ItemTags {
     return this.saveTag(name, ids);
   }
 
+  // Renames by saving the items under the new name, then deleting the old
+  // tag. Returns the new name, or null when the name is empty or taken.
+  async rename(name, newName) {
+    const ids = this.tags.get(name);
+    const target = normalizeTagName(newName);
+    if (!ids || !target) return null;
+    if (target === name) return name;
+    const existing = this.find(target);
+    if (existing && existing !== name) {
+      this.error = `There is already a tag called "${existing}".`;
+      this.publish();
+      return null;
+    }
+    await this.saveTag(target, new Set(ids));
+    if (!this.tags.has(target)) return null;
+    await this.deleteTag(name);
+    return target;
+  }
+
   async deleteTag(name) {
     const previous = this.tags.get(name);
     if (!previous) return;

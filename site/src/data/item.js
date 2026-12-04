@@ -2,6 +2,7 @@ import { utility } from "../utility";
 import { pubsub } from "./pubsub";
 import { api } from "./api";
 import { DEFAULT_CATEGORY, isAlchable, NATURE_RUNE_ID } from "./item-category";
+import { categoryEdits } from "./category-edits";
 
 export class Item {
   constructor(id, quantity) {
@@ -143,11 +144,17 @@ export class Item {
   }
 
   static category(itemId) {
-    return Item.categories?.[itemId]?.[0] || DEFAULT_CATEGORY;
+    return Item.categoriesOf(itemId)[0] || DEFAULT_CATEGORY;
   }
 
-  static categoriesOf(itemId) {
+  // The item's categories as shipped, before the group's changes.
+  static defaultCategoriesOf(itemId) {
     return Item.categories?.[itemId] || [DEFAULT_CATEGORY];
+  }
+
+  // The item's categories with the group's changes (see category-edits.js).
+  static categoriesOf(itemId) {
+    return categoryEdits.apply(itemId, Item.defaultCategoriesOf(itemId));
   }
 
   static isAlchable(itemId) {

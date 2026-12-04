@@ -55,6 +55,10 @@ class Api {
     return `${this.baseUrl}/group/${this.groupName}/item-tags`;
   }
 
+  get categoryEditsUrl() {
+    return `${this.baseUrl}/group/${this.groupName}/category-edits`;
+  }
+
   get captchaEnabledUrl() {
     return `${this.baseUrl}/captcha-enabled`;
   }
@@ -289,6 +293,35 @@ class Api {
       method: "DELETE",
       headers: { Authorization: this.groupToken, "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  }
+
+  // Returns { edits: [{ key, label, added, removed }] }, or null when they
+  // can't be shared (the demo group, or a server without the endpoint).
+  async getCategoryEdits() {
+    if (this.exampleDataEnabled || !this.groupName) return null;
+    const response = await fetch(this.categoryEditsUrl, { headers: { Authorization: this.groupToken } });
+    if (response.status === 404 || response.status === 405) return null;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  async setCategoryEdit(edit) {
+    const response = await fetch(this.categoryEditsUrl, {
+      method: "PUT",
+      headers: { Authorization: this.groupToken, "Content-Type": "application/json" },
+      body: JSON.stringify(edit),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  async deleteCategoryEdit(key) {
+    const response = await fetch(this.categoryEditsUrl, {
+      method: "DELETE",
+      headers: { Authorization: this.groupToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
   }

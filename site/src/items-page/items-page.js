@@ -1,5 +1,4 @@
 import { BaseElement } from "../base-element/base-element";
-import { ITEM_CATEGORIES } from "../data/item-category";
 
 export class ItemsPage extends BaseElement {
   constructor() {
@@ -8,9 +7,6 @@ export class ItemsPage extends BaseElement {
 
   /* eslint-disable no-unused-vars */
   html() {
-    const categoryOptions = ITEM_CATEGORIES.map(({ key, label }) => `<option value="${key}">${label}</option>`).join(
-      ""
-    );
     return `{{items-page.html}}`;
   }
   /* eslint-enable no-unused-vars */
