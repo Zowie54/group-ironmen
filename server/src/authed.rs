@@ -1,5 +1,4 @@
 use crate::auth_middleware::Authenticated;
-use crate::category_edits::{self, CategoryEdit};
 use crate::db;
 use crate::error::ApiError;
 use crate::item_history;
@@ -372,52 +371,6 @@ pub async fn delete_item_tag(
 ) -> Result<HttpResponse, Error> {
     let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
     item_tags::delete_item_tag(&client, auth.group_id, &body.name).await?;
-    Ok(HttpResponse::Ok().finish())
-}
-
-#[derive(Serialize)]
-pub struct CategoryEdits {
-    pub edits: Vec<CategoryEdit>,
-}
-
-#[get("/category-edits")]
-pub async fn get_category_edits(
-    auth: Authenticated,
-    db_pool: web::Data<Pool>,
-) -> Result<web::Json<CategoryEdits>, Error> {
-    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
-    let edits = category_edits::get_category_edits(&client, auth.group_id).await?;
-    Ok(web::Json(CategoryEdits { edits }))
-}
-
-/// Saves the group's changes to one built-in category.
-#[put("/category-edits")]
-pub async fn set_category_edit(
-    auth: Authenticated,
-    db_pool: web::Data<Pool>,
-    body: web::Json<CategoryEdit>,
-) -> Result<web::Json<CategoryEdit>, Error> {
-    let edit = category_edits::normalize(&body)?;
-    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
-    category_edits::set_category_edit(&client, auth.group_id, &edit).await?;
-    Ok(web::Json(edit))
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DeleteCategoryEdit {
-    pub key: String,
-}
-
-/// Puts a category back to its default items and name.
-#[delete("/category-edits")]
-pub async fn delete_category_edit(
-    auth: Authenticated,
-    db_pool: web::Data<Pool>,
-    body: web::Json<DeleteCategoryEdit>,
-) -> Result<HttpResponse, Error> {
-    let client: Client = db_pool.get().await.map_err(ApiError::PoolError)?;
-    category_edits::delete_category_edit(&client, auth.group_id, &body.key).await?;
     Ok(HttpResponse::Ok().finish())
 }
 

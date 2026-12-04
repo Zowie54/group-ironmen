@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { categorizeItem, isAlchable, ITEM_CATEGORIES, pickAlchables } from "../src/data/item-category";
+import {
+  categorizeItem,
+  isAlchable,
+  ITEM_CATEGORIES,
+  pickAlchables,
+  splitTagName,
+  starterTags,
+} from "../src/data/item-category";
+import { MAX_TAG_NAME_LENGTH } from "../src/data/item-tags";
+import fs from "fs";
 import { GroupData } from "../src/data/group-data";
 import { Item } from "../src/data/item";
 
@@ -118,5 +127,26 @@ describe("item categories", () => {
     ];
     const alchable = new Set([1127, 21326, 2]);
     expect(pickAlchables(items, (id) => alchable.has(id))).toEqual([1127]);
+  });
+
+  it("turns each subcategory into a starter tag that fits the tag limits", () => {
+    const lists = JSON.parse(fs.readFileSync("public/data/item_categories.json"));
+    const tags = starterTags(lists);
+    const names = tags.map((tag) => tag.name);
+    expect(names).toContain("Herblore: Herbs & unfinished");
+    expect(names).toContain("Other: Clue uniques");
+    expect(names.some((name) => name.includes("Best in slot") || name.includes("Miscellaneous"))).toBe(false);
+    expect(new Set(names).size).toBe(names.length);
+    for (const tag of tags) {
+      expect(tag.name.length).toBeLessThanOrEqual(MAX_TAG_NAME_LENGTH);
+      expect(tag.ids.length).toBeGreaterThan(0);
+      expect(tag.ids.length).toBeLessThanOrEqual(5000);
+    }
+    expect(tags.length).toBeLessThan(100);
+  });
+
+  it("splits grouped tag names", () => {
+    expect(splitTagName("Herblore: Herbs & unfinished")).toEqual({ group: "Herblore", short: "Herbs & unfinished" });
+    expect(splitTagName("Sell")).toEqual({ group: null, short: "Sell" });
   });
 });

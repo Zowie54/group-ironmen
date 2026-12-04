@@ -1,7 +1,6 @@
 import { BaseElement } from "../base-element/base-element";
 import { itemTags } from "../data/item-tags";
-import { categoryEdits, EDITABLE_SUBCATEGORIES } from "../data/category-edits";
-import { Item } from "../data/item";
+import { splitTagName } from "../data/item-category";
 
 export class InventoryItem extends BaseElement {
   constructor() {
@@ -65,17 +64,13 @@ export class InventoryItem extends BaseElement {
     const badge = this.isPotionStorage ? '<span class="inventory-item__badge">Potion storage</span>' : "";
     const quantityLabel = this.isPotionStorage ? "Doses" : "Quantity";
     const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    // Subcategories show as tags too, styled apart from the group's own.
-    const categoryTags = Item.categoriesOf(item.id)
-      .filter((key) => EDITABLE_SUBCATEGORIES.has(key))
+    const tagsHtml = itemTags
+      .tagsFor(item.id)
+      // "Herblore: Herbs" shows as "Herbs", with the full name on hover.
       .map(
-        (key) =>
-          `<span class="inventory-item__tag inventory-item__tag--category" title="${escape(
-            categoryEdits.label(key.split("/")[0])
-          )}">${escape(categoryEdits.label(key))}</span>`
-      );
-    const groupTags = itemTags.tagsFor(item.id).map((tag) => `<span class="inventory-item__tag">${escape(tag)}</span>`);
-    const tagsHtml = [...categoryTags, ...groupTags].join("");
+        (tag) => `<span class="inventory-item__tag" title="${escape(tag)}">${escape(splitTagName(tag).short)}</span>`
+      )
+      .join("");
 
     return `{{inventory-item.html}}`;
   }

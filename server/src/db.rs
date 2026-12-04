@@ -905,7 +905,6 @@ ADD COLUMN IF NOT EXISTS potion_storage INTEGER[]
     crate::item_history::migrate(client).await?;
     crate::location_history::migrate(client).await?;
     crate::item_tags::migrate(client).await?;
-    crate::category_edits::migrate(client).await?;
 
     Ok(())
 }

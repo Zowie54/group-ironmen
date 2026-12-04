@@ -1,11 +1,10 @@
 import { BaseElement } from "../base-element/base-element";
 import { groupData } from "../data/group-data";
 import quickselect from "../quick-select";
-import { ALCHABLES_TAG, BEST_IN_SLOT, ITEM_CATEGORIES, pickAlchables } from "../data/item-category";
+import { ALCHABLES_TAG, BEST_IN_SLOT, pickAlchables, splitTagName, starterTags } from "../data/item-category";
 import { Item } from "../data/item";
 import { api } from "../data/api";
 import { itemTags, TAG_FILTER_PREFIX } from "../data/item-tags";
-import { categoryEdits, EDITABLE_SUBCATEGORIES } from "../data/category-edits";
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -30,32 +29,18 @@ export class InventoryPager extends BaseElement {
     this.showIndividualPrices = this.showIndividualPricesInput.checked;
     this.playerFilter = document.querySelector(".items-page__player-filter");
     this.categoryFilter = document.querySelector(".items-page__category-filter");
-    this.subcategoryFilter = document.querySelector(".items-page__subcategory-filter");
-    this.subcategoryContainer = document.querySelector(".items-page__subcategory-container");
-    const [category] = groupData.categoryFilter.split("/");
-    this.tagOptions = document.querySelector(".items-page__tag-options");
-    this.categoryOptions = document.querySelector(".items-page__category-options");
-    this.renderCategoryOptions();
     this.renderTagOptions();
-    this.categoryFilter.value = groupData.categoryFilter.startsWith(TAG_FILTER_PREFIX)
-      ? groupData.categoryFilter
-      : category;
-    this.updateSubcategoryOptions(groupData.categoryFilter);
     this.eventListener(this.searchElement, "input", this.handleSearch.bind(this));
     this.eventListener(this.sortTarget, "change", this.handleSortChange.bind(this));
     this.eventListener(this, "click", this.handleClick.bind(this));
     this.eventListener(this.showIndividualPricesInput, "change", this.handleIndividualPricesChange.bind(this));
     this.eventListener(this.playerFilter, "change", this.handlePlayerFilterChange.bind(this));
     this.eventListener(this.categoryFilter, "change", this.handleCategoryFilterChange.bind(this));
-    this.eventListener(this.subcategoryFilter, "change", this.handleSubcategoryFilterChange.bind(this));
     this.deleteTagButton = document.querySelector(".items-page__delete-tag");
     this.renameButton = document.querySelector(".items-page__rename");
     this.renameForm = document.querySelector(".items-page__rename-form");
     this.renameInput = document.querySelector(".items-page__rename-input");
-    this.resetCategoryButton = document.querySelector(".items-page__reset-category");
     this.filterError = document.querySelector(".items-page__filter-error");
-    this.tagPopoverCategories = document.querySelector(".items-page__tag-popover-categories");
-    this.tagPopoverAddCategory = document.querySelector(".items-page__tag-popover-add-category");
     this.tagPopover = document.querySelector(".items-page__tag-popover");
     this.tagPopoverList = document.querySelector(".items-page__tag-popover-list");
     this.tagPopoverInput = document.querySelector(".items-page__tag-popover-input");
@@ -63,12 +48,10 @@ export class InventoryPager extends BaseElement {
     this.eventListener(this.pageTarget, "click", this.handleTagButtonClick.bind(this));
     this.eventListener(this.deleteTagButton, "click", this.handleDeleteTag.bind(this));
     this.eventListener(this.tagPopoverList, "change", this.handleTagToggle.bind(this));
-    this.eventListener(this.tagPopoverCategories, "change", this.handleCategoryToggle.bind(this));
-    this.eventListener(this.tagPopoverAddCategory, "change", this.handleAddCategory.bind(this));
+    this.eventListener(this.tagPopoverInput, "input", () => this.filterTagPopover());
     this.eventListener(this.renameButton, "click", this.handleRenameClick.bind(this));
     this.eventListener(this.renameForm, "submit", this.handleRename.bind(this), { passive: false });
     this.eventListener(document.querySelector(".items-page__rename-cancel"), "click", () => this.closeRenameForm());
-    this.eventListener(this.resetCategoryButton, "click", this.handleResetCategory.bind(this));
     this.eventListener(
       document.querySelector(".items-page__tag-popover-new"),
       "submit",
@@ -90,7 +73,6 @@ export class InventoryPager extends BaseElement {
       }
     });
     this.subscribe("item-tags-updated", this.handleTagsUpdated.bind(this));
-    this.subscribe("category-edits-updated", this.handleCategoryEditsUpdated.bind(this));
     this.renderFilterActions();
     this.subscribe("items-updated", this.handleUpdatedItems.bind(this));
 
@@ -124,14 +106,7 @@ export class InventoryPager extends BaseElement {
   }
 
   handleCategoryFilterChange() {
-    const category = this.categoryFilter.value;
-    this.updateSubcategoryOptions(category);
-    this.applyCategoryFilter(category);
-  }
-
-  handleSubcategoryFilterChange() {
-    const subcategory = this.subcategoryFilter.value;
-    this.applyCategoryFilter(subcategory === "@ALL" ? this.categoryFilter.value : subcategory);
+    this.applyCategoryFilter(this.categoryFilter.value);
   }
 
   applyCategoryFilter(filter) {
@@ -155,12 +130,8 @@ export class InventoryPager extends BaseElement {
           save: (tag) => api.setItemTag(tag),
           remove: (name) => api.deleteItemTag(name),
         })
+        .then(() => this.maybeMakeStarterTags())
         .then(() => this.maybeMakeAlchablesTag());
-      categoryEdits.connect({
-        load: () => api.getCategoryEdits(),
-        save: (edit) => api.setCategoryEdit(edit),
-        remove: (key) => api.deleteCategoryEdit(key),
-      });
     }
   }
 
@@ -170,6 +141,24 @@ export class InventoryPager extends BaseElement {
   // The demo has no group name, so its tags live in this browser under "@EXAMPLE".
   tagsGroup() {
     return api.groupName || (api.exampleDataEnabled ? "@EXAMPLE" : null);
+  }
+
+  // The site used to sort items into fixed categories. Now each group gets
+  // those as tags instead ("Herblore: Herbs & unfinished"), made once, which
+  // it then edits like any other tag. Tags the group already has by those
+  // names are left alone.
+  async maybeMakeStarterTags() {
+    if (!itemTags.connected || !Item.categoryLists) return;
+    const doneKey = `starterTagsMade:${this.tagsGroup()}`;
+    try {
+      if (localStorage.getItem(doneKey)) return;
+      localStorage.setItem(doneKey, "1");
+    } catch (err) {
+      // No storage: make them anyway; existing tags are skipped below.
+    }
+    for (const tag of starterTags(Item.categoryLists)) {
+      if (!itemTags.find(tag.name)) await itemTags.saveTag(tag.name, new Set(tag.ids));
+    }
   }
 
   maybeMakeAlchablesTag() {
@@ -186,47 +175,51 @@ export class InventoryPager extends BaseElement {
     itemTags.saveTag(ALCHABLES_TAG, new Set(pickAlchables(items, (id) => Item.isAlchable(id))));
   }
 
-  renderCategoryOptions() {
-    this.categoryOptions.innerHTML = ITEM_CATEGORIES.map(
-      ({ key }) => `<option value="${key}">${escape(categoryEdits.label(key))}</option>`
-    ).join("");
-  }
-
+  // The filter: all items, best in slot, then the group's tags. Tags named
+  // "Group: Name" (the starter tags, or any the group names that way) are
+  // listed under their group.
   renderTagOptions() {
-    const names = itemTags.names();
-    this.tagOptions.innerHTML = names.length
-      ? names.map((name) => `<option value="${escape(TAG_FILTER_PREFIX + name)}">${escape(name)}</option>`).join("")
-      : '<option disabled value="">No tags yet: use "+ Tag" on an item</option>';
+    const groups = new Map();
+    for (const name of itemTags.names()) {
+      const { group, short } = splitTagName(name);
+      const label = group || "Your tags";
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(`<option value="${escape(TAG_FILTER_PREFIX + name)}">${escape(short)}</option>`);
+    }
+    // Ungrouped tags go last.
+    const ungrouped = groups.get("Your tags");
+    groups.delete("Your tags");
+    if (ungrouped) groups.set("Your tags", ungrouped);
+    const tagGroups = [...groups]
+      .map(([label, options]) => `<optgroup label="${escape(label)}">${options.join("")}</optgroup>`)
+      .join("");
+    const selected = groupData.categoryFilter;
+    this.categoryFilter.innerHTML = `
+<option value="@ALL">All items</option>
+<option value="${BEST_IN_SLOT}">Best in slot (group)</option>
+${tagGroups || '<option disabled value="">No tags yet: use "+ Tag" on an item</option>'}`;
+    this.categoryFilter.value = selected;
   }
 
-  // What the Rename, Reset and Delete buttons act on: the tag or category
-  // that is the current filter.
-  filterTarget() {
-    const filter = groupData.categoryFilter;
-    if (filter === "@ALL") return null;
-    if (filter.startsWith(TAG_FILTER_PREFIX)) return { tag: filter.slice(TAG_FILTER_PREFIX.length) };
-    return { category: filter };
-  }
-
-  // Rename shows for any tag or category, Delete for tags, and Reset for a
-  // category the group has changed. Delete and Reset ask to confirm.
+  // Rename and Delete show while a tag is the filter. Delete asks to confirm.
   renderFilterActions() {
-    const target = this.filterTarget();
-    this.renameButton.hidden = !target || !this.renameForm.hidden;
-    this.deleteTagButton.hidden = !target?.tag;
+    const tag = this.filterTag();
+    this.renameButton.hidden = !tag || !this.renameForm.hidden;
+    this.deleteTagButton.hidden = !tag;
     this.deleteTagButton.dataset.confirm = "";
     this.deleteTagButton.textContent = "Delete tag";
-    this.resetCategoryButton.hidden = !target?.category || !categoryEdits.isEdited(target.category);
-    this.resetCategoryButton.dataset.confirm = "";
-    this.resetCategoryButton.textContent = "Reset to default";
-    this.resetCategoryButton.title = "Put back the items and name this category ships with";
-    const error = target?.tag ? itemTags.error : categoryEdits.error;
-    this.filterError.hidden = !error;
-    this.filterError.textContent = error || "";
+    this.filterError.hidden = !itemTags.error;
+    this.filterError.textContent = itemTags.error || "";
+  }
+
+  filterTag() {
+    const filter = groupData.categoryFilter;
+    return filter.startsWith(TAG_FILTER_PREFIX) ? filter.slice(TAG_FILTER_PREFIX.length) : null;
   }
 
   handleDeleteTag() {
-    const name = groupData.categoryFilter.slice(TAG_FILTER_PREFIX.length);
+    const name = this.filterTag();
+    if (!name) return;
     if (!this.deleteTagButton.dataset.confirm) {
       this.deleteTagButton.dataset.confirm = "1";
       this.deleteTagButton.textContent = `Delete "${name}" for everyone? Click again`;
@@ -235,21 +228,10 @@ export class InventoryPager extends BaseElement {
     itemTags.deleteTag(name);
   }
 
-  handleResetCategory() {
-    const target = this.filterTarget();
-    if (!target?.category) return;
-    if (!this.resetCategoryButton.dataset.confirm) {
-      this.resetCategoryButton.dataset.confirm = "1";
-      this.resetCategoryButton.textContent = "Reset for everyone? Click again";
-      return;
-    }
-    categoryEdits.reset(target.category);
-  }
-
   handleRenameClick() {
-    const target = this.filterTarget();
-    if (!target) return;
-    this.renameInput.value = target.tag || categoryEdits.label(target.category);
+    const name = this.filterTag();
+    if (!name) return;
+    this.renameInput.value = name;
     this.renameForm.hidden = false;
     this.renameButton.hidden = true;
     this.renameInput.focus();
@@ -264,48 +246,29 @@ export class InventoryPager extends BaseElement {
 
   async handleRename(evt) {
     evt.preventDefault();
-    const target = this.filterTarget();
-    const name = this.renameInput.value;
+    const name = this.filterTag();
+    const newName = this.renameInput.value;
     this.closeRenameForm();
-    if (target?.category) {
-      categoryEdits.rename(target.category, name);
-    } else if (target?.tag) {
-      const renamed = await itemTags.rename(target.tag, name);
-      if (renamed && renamed !== target.tag) {
-        this.renderTagOptions();
-        this.categoryFilter.value = TAG_FILTER_PREFIX + renamed;
-        this.applyCategoryFilter(TAG_FILTER_PREFIX + renamed);
-      }
+    if (!name) return;
+    const renamed = await itemTags.rename(name, newName);
+    if (renamed && renamed !== name) {
+      groupData.applyCategoryFilter(TAG_FILTER_PREFIX + renamed);
+      this.renderTagOptions();
+      this.applyCategoryFilter(TAG_FILTER_PREFIX + renamed);
     }
-  }
-
-  handleCategoryEditsUpdated() {
-    const filter = groupData.categoryFilter;
-    this.renderCategoryOptions();
-    if (!filter.startsWith(TAG_FILTER_PREFIX)) {
-      this.categoryFilter.value = filter.split("/")[0];
-      this.updateSubcategoryOptions(filter);
-    }
-    // Membership may have changed, so filter again and redraw the cards.
-    this.applyCategoryFilter(filter);
-    if (!this.tagPopover.hidden) this.renderTagPopover();
   }
 
   handleTagsUpdated() {
     const filter = groupData.categoryFilter;
     this.renderTagOptions();
-    this.renderFilterActions();
-    if (filter.startsWith(TAG_FILTER_PREFIX)) {
-      if (itemTags.tags.has(filter.slice(TAG_FILTER_PREFIX.length))) {
-        this.categoryFilter.value = filter;
-        this.applyCategoryFilter(filter);
-      } else {
-        this.categoryFilter.value = "@ALL";
-        this.handleCategoryFilterChange();
-      }
+    if (filter.startsWith(TAG_FILTER_PREFIX) && !itemTags.tags.has(filter.slice(TAG_FILTER_PREFIX.length))) {
+      // The tag was deleted or renamed away.
+      this.categoryFilter.value = "@ALL";
+      this.applyCategoryFilter("@ALL");
     } else {
-      // Redraw the cards so their tag labels are current.
-      this.maybeRenderPage(this.currentPage, true);
+      // Filter again, since the tag's items may have changed, and redraw the
+      // cards so their tag labels are current.
+      this.applyCategoryFilter(filter);
     }
     if (!this.tagPopover.hidden) this.renderTagPopover();
   }
@@ -316,6 +279,7 @@ export class InventoryPager extends BaseElement {
     const card = button.closest("inventory-item");
     this.tagPopoverItemId = Number(card.getAttribute("item-id"));
     this.tagPopoverItemName = card.querySelector(".inventory-item__name")?.textContent.trim() || "";
+    this.tagPopoverInput.value = "";
     this.renderTagPopover();
     this.tagPopover.hidden = false;
     const rect = button.getBoundingClientRect();
@@ -333,67 +297,37 @@ export class InventoryPager extends BaseElement {
     if (this.tagPopover) this.tagPopover.hidden = true;
   }
 
+  // The item's tags come first, then the rest; typing in the box narrows
+  // the list.
   renderTagPopover() {
     const id = this.tagPopoverItemId;
-    this.renderPopoverCategories(id);
     this.tagPopover.querySelector(".items-page__tag-popover-title").textContent = this.tagPopoverItemName;
     const names = itemTags.names();
-    this.tagPopoverList.innerHTML = names.length
-      ? names
+    const ordered = [...names.filter((n) => itemTags.has(n, id)), ...names.filter((n) => !itemTags.has(n, id))];
+    this.tagPopoverList.innerHTML = ordered.length
+      ? ordered
           .map(
             // The site styles checkboxes through the label right after them.
             (name, i) =>
-              `<div><input type="checkbox" id="tag-popover-${i}" data-tag="${escape(name)}" ${
+              `<div data-name="${escape(
+                name.toLowerCase()
+              )}"><input type="checkbox" id="tag-popover-${i}" data-tag="${escape(name)}" ${
                 itemTags.has(name, id) ? "checked" : ""
               }/><label for="tag-popover-${i}">${escape(name)}</label></div>`
           )
           .join("")
       : "<span>No tags yet. Make one below.</span>";
+    this.filterTagPopover();
     this.tagPopoverStatus.textContent =
       itemTags.error ||
-      categoryEdits.error ||
-      (itemTags.shared
-        ? "Tags and category changes are shared with your whole group."
-        : "Tags and category changes are saved in this browser only.");
+      (itemTags.shared ? "Tags are shared with your whole group." : "Tags are saved in this browser only.");
   }
 
-  // The item's subcategories, ticked, and a list to add it to another one.
-  renderPopoverCategories(id) {
-    const keys = Item.categoriesOf(id).filter((key) => EDITABLE_SUBCATEGORIES.has(key));
-    const fullLabel = (key) => `${categoryEdits.label(key.split("/")[0])}: ${categoryEdits.label(key)}`;
-    this.tagPopoverCategories.innerHTML = keys.length
-      ? keys
-          .map(
-            (key, i) =>
-              `<div><input type="checkbox" checked id="category-popover-${i}" data-category="${escape(
-                key
-              )}"/><label for="category-popover-${i}">${escape(fullLabel(key))}</label></div>`
-          )
-          .join("")
-      : "<span>Not in any category.</span>";
-    const groups = ITEM_CATEGORIES.map((category) => {
-      const options = category.subs
-        .filter((sub) => EDITABLE_SUBCATEGORIES.has(sub.key) && !keys.includes(sub.key))
-        .map((sub) => `<option value="${escape(sub.key)}">${escape(categoryEdits.label(sub.key))}</option>`)
-        .join("");
-      return options ? `<optgroup label="${escape(categoryEdits.label(category.key))}">${options}</optgroup>` : "";
-    });
-    this.tagPopoverAddCategory.innerHTML = `<option value="">Add to a category…</option>${groups.join("")}`;
-  }
-
-  setItemCategory(key, member) {
-    const id = this.tagPopoverItemId;
-    categoryEdits.setMember(key, id, member, Item.defaultCategoriesOf(id).includes(key));
-  }
-
-  handleCategoryToggle(evt) {
-    const box = evt.target.closest("input[data-category]");
-    if (box) this.setItemCategory(box.dataset.category, box.checked);
-  }
-
-  handleAddCategory() {
-    const key = this.tagPopoverAddCategory.value;
-    if (key) this.setItemCategory(key, true);
+  filterTagPopover() {
+    const query = this.tagPopoverInput.value.trim().toLowerCase();
+    for (const row of this.tagPopoverList.querySelectorAll("[data-name]")) {
+      row.hidden = query !== "" && !row.dataset.name.includes(query);
+    }
   }
 
   handleTagToggle(evt) {
@@ -405,24 +339,6 @@ export class InventoryPager extends BaseElement {
     evt.preventDefault();
     itemTags.create(this.tagPopoverInput.value, this.tagPopoverItemId);
     this.tagPopoverInput.value = "";
-  }
-
-  // Fills the subcategory dropdown for the chosen category, or hides it when
-  // the category has none (All, Alchables).
-  updateSubcategoryOptions(filter) {
-    const [categoryKey] = filter.split("/");
-    const category = ITEM_CATEGORIES.find((c) => c.key === categoryKey);
-    this.subcategoryContainer.hidden = !category;
-    if (!category) {
-      this.subcategoryFilter.innerHTML = "";
-      return;
-    }
-
-    this.subcategoryFilter.innerHTML = [
-      `<option value="@ALL">All ${escape(categoryEdits.label(category.key))}</option>`,
-      ...category.subs.map(({ key }) => `<option value="${key}">${escape(categoryEdits.label(key))}</option>`),
-    ].join("");
-    this.subcategoryFilter.value = filter.includes("/") ? filter : "@ALL";
   }
 
   handleIndividualPricesChange() {

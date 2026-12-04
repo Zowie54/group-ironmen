@@ -98,11 +98,6 @@ inventory-item[potion-storage] .inventory-item__top {
   background: rgba(255, 152, 31, 0.15);
 }
 
-.inventory-item__tag--category {
-  border-color: rgba(200, 200, 200, 0.45);
-  background: rgba(200, 200, 200, 0.1);
-}
-
 .inventory-item__tag-button {
   cursor: pointer;
   background: transparent;

@@ -1,6 +1,5 @@
 pub mod auth_middleware;
 pub mod authed;
-pub mod category_edits;
 pub mod config;
 pub mod crypto;
 pub mod db;

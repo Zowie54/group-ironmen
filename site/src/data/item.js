@@ -2,7 +2,6 @@ import { utility } from "../utility";
 import { pubsub } from "./pubsub";
 import { api } from "./api";
 import { DEFAULT_CATEGORY, isAlchable, NATURE_RUNE_ID } from "./item-category";
-import { categoryEdits } from "./category-edits";
 
 export class Item {
   constructor(id, quantity) {
@@ -134,6 +133,7 @@ export class Item {
   // under more than one key (clue uniques are also gear); the first is its
   // main category. Items not listed are DEFAULT_CATEGORY.
   static setCategories(data) {
+    Item.categoryLists = data;
     Item.categories = {};
     for (const [category, ids] of Object.entries(data)) {
       for (const id of ids) {
@@ -144,17 +144,11 @@ export class Item {
   }
 
   static category(itemId) {
-    return Item.categoriesOf(itemId)[0] || DEFAULT_CATEGORY;
+    return Item.categories?.[itemId]?.[0] || DEFAULT_CATEGORY;
   }
 
-  // The item's categories as shipped, before the group's changes.
-  static defaultCategoriesOf(itemId) {
-    return Item.categories?.[itemId] || [DEFAULT_CATEGORY];
-  }
-
-  // The item's categories with the group's changes (see category-edits.js).
   static categoriesOf(itemId) {
-    return categoryEdits.apply(itemId, Item.defaultCategoriesOf(itemId));
+    return Item.categories?.[itemId] || [DEFAULT_CATEGORY];
   }
 
   static isAlchable(itemId) {

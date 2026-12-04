@@ -13,13 +13,8 @@
   </div>
   <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover">
     <select class="items-page__category-filter">
-      <option value="@ALL">All Categories</option>
-      <optgroup label="Categories" class="items-page__category-options"></optgroup>
-      <optgroup label="Your tags" class="items-page__tag-options"></optgroup>
+      <option value="@ALL">All items</option>
     </select>
-  </div>
-  <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover items-page__subcategory-container" hidden>
-    <select class="items-page__subcategory-filter"></select>
   </div>
   <button class="men-button items-page__rename" type="button" hidden>Rename</button>
   <form class="items-page__rename-form" hidden>
@@ -27,7 +22,6 @@
     <button class="men-button" type="submit">Save</button>
     <button class="men-button items-page__rename-cancel" type="button">Cancel</button>
   </form>
-  <button class="men-button items-page__reset-category" type="button" hidden>Reset to default</button>
   <button class="men-button items-page__delete-tag" type="button" hidden>Delete tag</button>
   <span class="items-page__filter-error" hidden></span>
   <div class="men-control-container rsborder-tiny rsbackground rsbackground-hover">
@@ -52,15 +46,9 @@
     <strong class="items-page__tag-popover-title"></strong>
     <button class="men-button items-page__tag-popover-close" type="button" aria-label="Close">✕</button>
   </div>
-  <div class="items-page__tag-popover-section">Categories</div>
-  <div class="items-page__tag-popover-categories"></div>
-  <div class="men-control-container rsborder-tiny rsbackground items-page__tag-popover-add">
-    <select class="items-page__tag-popover-add-category" aria-label="Add to a category"></select>
-  </div>
-  <div class="items-page__tag-popover-section">Your tags</div>
   <div class="items-page__tag-popover-list"></div>
   <form class="items-page__tag-popover-new">
-    <input class="items-page__tag-popover-input" type="text" maxlength="40" placeholder="New tag" aria-label="New tag name" />
+    <input class="items-page__tag-popover-input" type="text" maxlength="40" placeholder="Find or make a tag" aria-label="Find or make a tag" />
     <button class="men-button" type="submit">Add</button>
   </form>
   <p class="items-page__tag-popover-status"></p>

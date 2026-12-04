@@ -31,7 +31,7 @@ export const ITEM_CATEGORIES = [
     key: "herblore",
     label: "Herblore",
     subs: [
-      ["herbs", "Herbs (grimy, clean, unfinished)"],
+      ["herbs", "Herbs & unfinished"],
       ["secondaries", "Secondaries"],
       ["potions", "Potions"],
     ],
@@ -115,6 +115,33 @@ export const ITEM_CATEGORIES = [
 }));
 
 export const DEFAULT_CATEGORY = "other/misc";
+
+// The categories aren't shown as categories any more: each group gets a tag
+// per subcategory instead ("Herblore: Herbs & unfinished"), filled with the
+// subcategory's items, which it then edits like any other tag. Best in slot
+// is worked out live and stays a filter of its own; Miscellaneous is just
+// "everything else" and gets no tag.
+export const STARTER_TAG_SEPARATOR = ": ";
+
+export function starterTags(categoryLists) {
+  return ITEM_CATEGORIES.flatMap((category) =>
+    category.subs
+      .filter((sub) => sub.key !== "gear/bis" && sub.key !== DEFAULT_CATEGORY)
+      .map((sub) => ({
+        name: `${category.label}${STARTER_TAG_SEPARATOR}${sub.label}`,
+        ids: categoryLists[sub.key] || [],
+      }))
+      .filter((tag) => tag.ids.length > 0)
+  );
+}
+
+// "Herblore: Herbs" is shown under "Herblore" in the filter, and as "Herbs"
+// on item cards. Any tag named "Group: Name" is grouped the same way.
+export function splitTagName(name) {
+  const at = name.indexOf(STARTER_TAG_SEPARATOR);
+  if (at <= 0) return { group: null, short: name };
+  return { group: name.slice(0, at), short: name.slice(at + STARTER_TAG_SEPARATOR.length) };
+}
 
 // Worked out on the page from what the group owns, see best-in-slot.js.
 export const BEST_IN_SLOT = "gear/bis";
