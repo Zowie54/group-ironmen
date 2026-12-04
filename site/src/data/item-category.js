@@ -42,24 +42,36 @@ export function isAlchable({ category, highAlch, gePrice, natureRunePrice }) {
 const NOT_CONSUMABLE_DOSES =
   /^(watering can|shayzien supply|memoriam crystal|twisted|onions|cabbages|potatoes|apples|oranges|bananas|strawberries|tomatoes|basket|sack)\b.*\(\d+\)$/;
 
+// Raw means not processed in any way yet, and able to be processed further.
+// Things that are used up as they are (bones, ashes, bird nests, scales) are
+// not raw.
 const RAW_PATTERNS = [
   /^raw /, // Raw shrimps, Raw beef
   /^grimy /, // Grimy ranarr weed
   /^uncut /, // Uncut diamond
   /\bore$/, // Iron ore, Runite ore
-  /^(coal|clay|silver ore|gold ore|blurite ore|amethyst|sandstone \(\d+kg\)|granite \(\d+kg\))$/,
+  /^(coal|clay|amethyst|sandstone \(\d+kg\)|granite \(\d+kg\))$/,
   /^(rune|pure|daeyalt) essence$/,
   /^dense essence block$/,
-  /\blogs$/, // Logs, Yew logs (not Pyre logs, see below)
+  /\blogs$/, // Logs, Yew logs
   /^(green|blue|red|black) dragonhide$/,
   /^(cowhide|snake hide|snakeskin|yak-hide|hard leather hide)$/,
-  /\bbones$/, // Bones, Dragon bones
-  /(^| )ashes$/, // Infernal ashes
+  /\bfur$/, // Bear fur, Grey wolf fur
   /\bseed$/, // Ranarr seed, Magic seed
-  /\bsapling$/,
-  /^(flax|wool|grain|seaweed|giant seaweed|bucket of sand|sand)$/,
-  /^(eye of newt|snape grass|limpwurt root|red spiders' eggs|white berries|wine of zamorak|potato cactus|jangerberries|cactus spine)$/,
-  /^(crushed nest|bird nest|zulrah's scales|chinchompa)$/,
+  /^(flax|wool|grain|egg|bucket of milk|seaweed|giant seaweed|bucket of sand|sand)$/,
+  // farm produce that cooking, brewing or crafting uses
+  /^(potato|onion|cabbage|tomato|sweetcorn|strawberry|watermelon|cooking apple|banana|pineapple|coconut|lime|lemon|orange|papaya fruit|grapes|redberries|cadava berries|dwellberries|jute fibre|barley|cotton boll)$/,
+  /^(asgarnian|yanillian|krandorian|wildblood|hammerstone) hops$/,
+  // herblore secondaries before grinding or mixing
+  /^(eye of newt|snape grass|limpwurt root|red spiders' eggs|white berries|wine of zamorak|potato cactus|jangerberries|cactus spine|unicorn horn|blue dragon scale|desert goat horn|kebbit teeth|chocolate bar|mort myre fungus|bird's nest)$/,
+];
+
+// Look raw by name but have already been worked on.
+const WORKED_RAW_PATTERNS = [
+  /\bpyre logs$/, // logs treated with oil
+  /^sap-treated /,
+  /^trimmed fur$/,
+  /^raw .*(pie|gnomebowl|fishcake|cake|paste|crunchies|stuffed snake)$/, // assembled, not yet cooked
 ];
 
 const PARTIAL_PATTERNS = [
@@ -74,6 +86,8 @@ const PARTIAL_PATTERNS = [
   /\bjavelin heads$/,
   /^(arrow shaft|headless arrow|bow string|crossbow string|ball of wool|molten glass|soft clay|pastry dough|pizza base|bread dough|incomplete pizza|uncooked pizza|soda ash|unpowered orb|battlestaff)$/,
   /^unfired /,
+  /\bsapling$/, // grown from a seed, then planted
+  /^crushed nest$/,
   /^(air|water|earth|fire) orb$/,
   /^uncooked /,
   /^unfinished /,
@@ -97,9 +111,10 @@ export function categorizeItem(name, equipable, allNames) {
   if (equipable) return "gear";
 
   const lower = name.toLowerCase();
-  if (lower === "pyre logs" || lower.startsWith("burnt ")) return "other";
+  if (lower.startsWith("burnt ")) return "other";
   if (NOT_CONSUMABLE_DOSES.test(lower)) return "other";
 
+  if (WORKED_RAW_PATTERNS.some((p) => p.test(lower))) return "partial";
   if (RAW_PATTERNS.some((p) => p.test(lower))) return "raw";
   if (PARTIAL_PATTERNS.some((p) => p.test(lower))) return "partial";
 

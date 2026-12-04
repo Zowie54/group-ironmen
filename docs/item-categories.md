@@ -6,10 +6,10 @@ together with search and the player filter.
 | Category | What goes in it |
 | --- | --- |
 | Gear | Anything a player can wear or wield, including ammo, jewellery and cosmetics |
-| Raw resources | Ores, logs, raw fish and meat, grimy herbs, uncut gems, hides, bones, seeds, essence |
-| Partly processed | Bars, planks, clean herbs, unfinished potions, cut gems, unstrung bows and amulets, leather, molten glass, bolt and arrow tips |
+| Raw resources | Anything not processed yet that can be processed further: ores, logs, essence, seeds, raw fish and meat, grimy herbs, uncut gems, hides and furs, farm produce, herblore secondaries |
+| Partly processed | Bars, planks, pyre and sap-treated logs, uncooked pies, clean herbs, unfinished potions, cut gems, unstrung bows and amulets, leather, molten glass, bolt and arrow tips |
 | Processed | Potions, cooked food, runes, teleport tablets |
-| Other | Everything else: coins, quest items, tools, clue scrolls |
+| Other | Everything else: coins, bones and ashes, quest items, tools, clue scrolls |
 
 ## How it works
 

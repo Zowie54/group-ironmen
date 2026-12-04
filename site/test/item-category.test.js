@@ -21,9 +21,11 @@ describe("item categories", () => {
       "Coal",
       "Yew logs",
       "Green dragonhide",
-      "Dragon bones",
       "Ranarr seed",
       "Pure essence",
+      "Potato",
+      "Bear fur",
+      "Unicorn horn",
     ]) {
       expect(cat(name)).toBe("raw");
     }
@@ -40,6 +42,9 @@ describe("item categories", () => {
       "Ranarr weed",
       "Molten glass",
       "Fire orb",
+      "Oak pyre logs",
+      "Raw summer pie",
+      "Magic sapling",
     ]) {
       expect(cat(name)).toBe("partial");
     }
@@ -52,7 +57,14 @@ describe("item categories", () => {
   });
 
   it("leaves the rest in other", () => {
-    for (const name of ["Coins", "Watering can(3)", "Burnt shark", "Pyre logs", "Clue scroll (hard)"]) {
+    for (const name of [
+      "Coins",
+      "Watering can(3)",
+      "Burnt shark",
+      "Dragon bones",
+      "Infernal ashes",
+      "Clue scroll (hard)",
+    ]) {
       expect(cat(name)).toBe("other");
     }
   });
