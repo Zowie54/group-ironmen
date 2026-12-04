@@ -252,7 +252,7 @@ const RULES = [
   ["other/clues", [/^clue scroll/, /^casket/, /^reward casket/, /^challenge scroll/, /^scroll box/]],
 ];
 
-// equipable: the player can wear it. slot: osrsreboxed equipment slot.
+// equipable: the player can wear it. slot: the wiki equipment slot.
 export function categorizeItem({ name, equipable, slot }, allNames) {
   if (equipable) return `gear/${GEAR_SLOTS[slot] || "other"}`;
 
